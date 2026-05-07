@@ -101,8 +101,27 @@ pip install numpy scipy matplotlib
 
 ### Run
 python Rotor37.py
+---
+**Performance Map — Pressure ratio, efficiency, and work input vs mass flow:**
+![Performance Map](rotor37_perfmap.png)
 
 ---
+
+## Phase 1 Complete
+
+The following have been derived from first principles and validated against published experimental data:
+
+- Blade speeds at hub, mean, and tip radii
+- Inlet Mach number iterated to match target mass flow (M1 = 0.631)
+- Velocity triangles at mean radius (β1 = -61°, β2 = -40°)
+- Euler work equation (ΔT0 = 79 K)
+- Relative Mach numbers across the span (1.13 hub → 1.49 tip) — matches paper exactly
+- Radial variation of Mach, blade angle, and work input
+- Free vortex radial equilibrium and blade twist distribution
+- Full experimental performance map from Table 1 (Boretti 2010)
+
+All analytical results are consistent with published NASA experimental data.
+Next: Phase 2 — Geometry and Meshing.
 
 ## Why these numbers matter for CFD
 
