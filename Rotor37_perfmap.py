@@ -50,12 +50,24 @@ for PR, eta in zip(PR_exp, eta_exp):
     delta_T_exp.append(dT)
     work_exp.append(work)
 
-# Plot Performance Map
+from scipy.interpolate import UnivariateSpline
+
+sort_idx    = np.argsort(MFR_norm)
+MFR_s       = np.array(MFR_norm)[sort_idx]
+PR_s        = np.array(PR_exp)[sort_idx]
+eta_s       = np.array(eta_exp)[sort_idx]
+work_s      = np.array(work_exp)[sort_idx]
+
+MFR_smooth  = np.linspace(min(MFR_s), max(MFR_s), 200)
+PR_smooth   = UnivariateSpline(MFR_s, PR_s,   s=0.001)(MFR_smooth)
+eta_smooth  = UnivariateSpline(MFR_s, eta_s,  s=0.00005)(MFR_smooth)
+work_smooth = UnivariateSpline(MFR_s, work_s, s=0.5)(MFR_smooth)
+
 fig, axes = plt.subplots(1, 3, figsize=(14, 5))
 fig.suptitle("NASA Rotor 37 — Performance Map", fontsize=13)
 
-# Pressure ratio vs normalized mass flow
-axes[0].plot(MFR_norm, PR_exp, 'bo-', markersize=5)
+axes[0].plot(MFR_smooth, PR_smooth, 'b-',  linewidth=2, label='Spline fit')
+axes[0].plot(MFR_s,      PR_s,      'bo',  markersize=5, label='Experimental')
 axes[0].axvline(MFR_norm[5],  color='g', linestyle='--', label='Peak efficiency')
 axes[0].axvline(MFR_norm[-1], color='r', linestyle='--', label='Near stall')
 axes[0].set_xlabel("Normalized Mass Flow (MFR/MFR_choke)")
@@ -64,8 +76,8 @@ axes[0].set_title("Pressure Ratio")
 axes[0].legend(fontsize=8)
 axes[0].grid(True)
 
-# Efficiency vs normalized mass flow
-axes[1].plot(MFR_norm, eta_exp, 'ro-', markersize=5)
+axes[1].plot(MFR_smooth, eta_smooth, 'r-',  linewidth=2, label='Spline fit')
+axes[1].plot(MFR_s,      eta_s,      'ro',  markersize=5, label='Experimental')
 axes[1].axvline(MFR_norm[5],  color='g', linestyle='--', label='Peak efficiency')
 axes[1].axvline(MFR_norm[-1], color='r', linestyle='--', label='Near stall')
 axes[1].set_xlabel("Normalized Mass Flow (MFR/MFR_choke)")
@@ -74,8 +86,8 @@ axes[1].set_title("Efficiency")
 axes[1].legend(fontsize=8)
 axes[1].grid(True)
 
-# Work input vs normalized mass flow
-axes[2].plot(MFR_norm, work_exp, 'gs-', markersize=5)
+axes[2].plot(MFR_smooth, work_smooth, 'g-',  linewidth=2, label='Spline fit')
+axes[2].plot(MFR_s,      work_s,      'gs',  markersize=5, label='Experimental')
 axes[2].axvline(MFR_norm[5],  color='g', linestyle='--', label='Peak efficiency')
 axes[2].axvline(MFR_norm[-1], color='r', linestyle='--', label='Near stall')
 axes[2].set_xlabel("Normalized Mass Flow (MFR/MFR_choke)")
