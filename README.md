@@ -119,8 +119,41 @@ The following have been derived from first principles and validated against publ
 - Radial variation of Mach, blade angle, and work input
 - Free vortex radial equilibrium and blade twist distribution
 - Full experimental performance map from Table 1 (Boretti 2010)
+## Validation Status
 
-All analytical results are consistent with published NASA experimental data.
+| Result | Value | Reference | Status |
+|--------|-------|-----------|--------|
+| Tip relative Mach | 1.487 | 1.48 (NASA) | ✓ Match |
+| Hub relative Mach | 1.135 | 1.13 (NASA) | ✓ Match |
+| Peak pressure ratio | 2.144 | 2.144 (Table 1) | ✓ Match |
+| Peak efficiency | 0.891 | 0.891 (Table 1) | ✓ Match |
+| ΔT0 at mean radius | 79 K | ~79 K (back-calc) | ✓ Consistent |
+
+## Model Assumptions and Limitations
+
+This is a 1D meanline analysis. The following physics are **not modeled**:
+
+- Axial velocity assumed constant across the span and through the rotor
+- Inlet flow assumed purely axial (no pre-swirl)
+- No deviation or incidence model — blade angles equal flow angles
+- No shock loss model — shocks exist but losses are not computed
+- No tip clearance effects
+- No blockage factor
+- No endwall boundary layer effects
+- Radial equilibrium applied via classical free vortex assumption —
+  real rotors may use controlled vortex or custom work distributions
+  depending on loading, stall margin, and endwall behavior
+- Efficiency is back-calculated from experimental pressure ratio data,
+  not independently predicted
+
+The relative Mach numbers reflect inlet conditions at design speed only.
+Downstream of the leading edge shocks and through the blade passage,
+local Mach numbers vary significantly as the flow diffuses.
+
+These limitations are intentional for Phase 1. The purpose of this
+analysis is to establish analytical ground truth at the mean radius
+for later CFD validation, not to replace a full throughflow solution.
+
 Next: Phase 2 — Geometry and Meshing.
 
 ## Why these numbers matter for CFD
