@@ -29,7 +29,7 @@ eta_exp = [0.890, 0.889, 0.891, 0.887, 0.879,
            0.862, 0.850, 0.848]
 
 MFR_norm = [m / 20.8798 for m in MFR_exp]   # normalized by choke flow
-
+peak_idx = eta_exp.index(max(eta_exp))        # true peak efficiency index
 print("=== Experimental Operating Curve ===")
 print(f"  Choke mass flow:     {MFR_exp[0]:.4f} kg/s")
 print(f"  Near peak eff MFR:   {MFR_exp[5]:.4f} kg/s")
@@ -68,7 +68,7 @@ fig.suptitle("NASA Rotor 37 — Performance Map", fontsize=13)
 
 axes[0].plot(MFR_smooth, PR_smooth, 'b-',  linewidth=2, label='Spline fit')
 axes[0].plot(MFR_s,      PR_s,      'bo',  markersize=5, label='Experimental')
-axes[0].axvline(MFR_norm[5],  color='g', linestyle='--', label='Peak efficiency')
+axes[0].axvline(MFR_norm[peak_idx],  color='g', linestyle='--', label='Peak efficiency')
 axes[0].axvline(MFR_norm[-1], color='r', linestyle='--', label='Near stall')
 axes[0].set_xlabel("Normalized Mass Flow (MFR/MFR_choke)")
 axes[0].set_ylabel("Total Pressure Ratio")
@@ -78,7 +78,7 @@ axes[0].grid(True)
 
 axes[1].plot(MFR_smooth, eta_smooth, 'r-',  linewidth=2, label='Spline fit')
 axes[1].plot(MFR_s,      eta_s,      'ro',  markersize=5, label='Experimental')
-axes[1].axvline(MFR_norm[5],  color='g', linestyle='--', label='Peak efficiency')
+axes[1].axvline(MFR_norm[peak_idx],  color='g', linestyle='--', label='Peak efficiency')
 axes[1].axvline(MFR_norm[-1], color='r', linestyle='--', label='Near stall')
 axes[1].set_xlabel("Normalized Mass Flow (MFR/MFR_choke)")
 axes[1].set_ylabel("Adiabatic Efficiency")
@@ -88,7 +88,7 @@ axes[1].grid(True)
 
 axes[2].plot(MFR_smooth, work_smooth, 'g-',  linewidth=2, label='Spline fit')
 axes[2].plot(MFR_s,      work_s,      'gs',  markersize=5, label='Experimental')
-axes[2].axvline(MFR_norm[5],  color='g', linestyle='--', label='Peak efficiency')
+axes[2].axvline(MFR_norm[peak_idx],  color='g', linestyle='--', label='Peak efficiency')
 axes[2].axvline(MFR_norm[-1], color='r', linestyle='--', label='Near stall')
 axes[2].set_xlabel("Normalized Mass Flow (MFR/MFR_choke)")
 axes[2].set_ylabel("Specific Work [kJ/kg]")
