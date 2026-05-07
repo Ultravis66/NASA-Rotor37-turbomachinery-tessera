@@ -88,11 +88,13 @@ A real rotor applies the free vortex condition to satisfy radial equilibrium and
 r × Vu2 = constant
 
 Exit swirl decreases from hub to tip, and the blade twist profile that results curving from about -20° at the hub to -50° at the tip matches the physical shape of real compressor blades.
-
 ### Output plots
 
-- **rotor37_radial.png** Inlet Mach, blade angle, and work input vs span
-- **rotor37_freevortex.png** Work distribution comparison, exit swirl, and exit blade angle with free vortex correction
+**Radial variation — Inlet Mach, blade angle, work input:**
+![Radial Variation](rotor37_radial.png)
+
+**Free vortex design — Work distribution and blade twist:**
+![Free Vortex](rotor37_freevortex.png)
 
 ### Dependencies
 pip install numpy scipy matplotlib
