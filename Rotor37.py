@@ -72,7 +72,7 @@ print(f"  MFR check:      {rho1 * Vax * A_ann:.2f} kg/s  (target {MFR})")
 W1x     = Vax          # axial component of relative velocity
 W1u     = -U_mid       # tangential component (blade moves, flow doesn't)
 W1      = np.sqrt(W1x**2 + W1u**2)   # relative velocity magnitude
-beta1   = np.degrees(np.arctan(W1u / W1x))  # relative inlet angle
+beta1   = np.degrees(np.arctan2(W1u, W1x))  # relative inlet angle
 
 # Rotor total pressure ratio target
 PR      = 2.071        # near peak efficiency from Table 1
