@@ -1,6 +1,6 @@
-# NASA Rotor 37 Turbomachinery Learning Project
+# NASA Rotor 37 Turbomachinery Project
 
-A ground-up learning project going from 1D analytical Python to CFD in OpenFOAM, using NASA Rotor 37 as the target case throughout.
+A ground-up project going from 1D analytical Python to CFD in OpenFOAM, using NASA Rotor 37 as the target case throughout.
 
 ---
 Rotor 37 is a transonic axial compressor designed by NASA in the 1970s as part of a research program for high-pressure core compressor inlet stages. It has become one of the most widely used CFD validation benchmarks in turbomachinery because detailed experimental data exists; pressure, temperature, and laser anemometry measurements at multiple axial stations and spanwise locations.
