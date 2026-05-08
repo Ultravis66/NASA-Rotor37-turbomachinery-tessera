@@ -1,31 +1,93 @@
 import numpy as np
-# Rotor 37 Design params
-RPM = 17188.7 # equivalent rotational speed
-r_tip = 0.25 # tip radius (m)
-r_hub = 0.1750 # hub radius (m)
-r_mid = (r_tip + r_hub)/2.0 # mean radius
+import matplotlib.pyplot as plt
+from scipy.optimize import brentq
+# ================================================================
+# NASA Rotor 37 — 1D Meanline Analysis
+# ================================================================
+# Reference: Boretti, A. "Experimental and Computational Analysis
+# of a Transonic Compressor Rotor", 17th Australasian Fluid
+# Mechanics Conference, Auckland, 2010.
+#
+# Reid, L. and Moore, R.D., NASA TP-1337, 1978.
+# ================================================================
 
-# inlet conditions
-T01 = 300 
-P01 = 101325
-gamma = 1.4
-R = 287
+# ----------------------------------------------------------------
+# SECTION 1 — PHYSICAL CONSTANTS
+# Not tunable. Not assumptions. Just physics.
+# ----------------------------------------------------------------
+gamma   = 1.4          # ratio of specific heats, air [-]
+R       = 287.0        # specific gas constant, air [J/kg/K]
+Cp      = gamma * R / (gamma - 1)   # [J/kg/K]
 
-# Blade speed
-omega = RPM * 2 * np.pi/60 # rad/s
-U_tip   = omega * r_tip
-U_mid   = omega * r_mid
-U_hub   = omega * r_hub
+# ----------------------------------------------------------------
+# SECTION 2 — EXPERIMENTAL INPUTS
+# Source: Reid & Moore NASA TP-1337 (geometry)
+#         Boretti 2010 Table 1 & 2 (performance)
+# These are measured values. Do not modify without a citation.
+# ----------------------------------------------------------------
+RPM     = 17188.7      # equivalent rotational speed [rpm]
+r_tip   = 0.2500       # tip radius [m]
+r_hub   = 0.1750       # hub radius [m], hub/tip = 0.70
+T01     = 300.0        # inlet total temperature [K]
+P01     = 101325.0     # inlet total pressure [Pa]
+MFR_target = 20.52     # mass flow at near peak efficiency [kg/s]
+PR_target  = 2.071     # total pressure ratio at near peak efficiency [-]
+eta_target = 0.879     # adiabatic efficiency at near peak efficiency [-]
 
+# ----------------------------------------------------------------
+# SECTION 3 — MODELING ASSUMPTIONS
+# These are choices with known limitations.
+# Each one is stated explicitly with its justification.
+# ----------------------------------------------------------------
+# ASSUMPTION 1: Axial inlet — no pre-swirl (Vu1 = 0)
+#   Justification: Rotor 37 has no inlet guide vanes
+#   Limitation: Ignores any residual swirl from upstream ducting
+Vu1     = 0.0
+
+# ASSUMPTION 2: Constant axial velocity across span and through rotor
+#   Justification: Standard 1D meanline simplification
+#   Limitation: Real rotors have axial velocity profiles; blockage
+#               and annulus area change affect Vx spanwise
+Vx_uniform = True
+
+# ASSUMPTION 3: Classical free vortex radial work distribution
+#   Justification: Satisfies simplified radial equilibrium (r*Vu=const)
+#   Limitation: Real rotors may use controlled/forced vortex designs
+#               depending on loading, stall margin, shock structure
+vortex_type = 'free'
+
+# ASSUMPTION 4: Mean-line (pitchline) analysis — all quantities
+#   evaluated at the arithmetic mean radius
+#   Justification: Standard 1D approach; captures bulk performance
+#   Limitation: Spanwise gradients in loading, Mach, and loss
+#               are not captured; tip and hub regions are approximate
+r_eval = 'mean'
+
+# ASSUMPTION 5: No shock loss, no tip clearance, no blockage factor
+#   Justification: Phase 1 scope — analytical ground truth only
+#   Limitation: All of these affect real performance meaningfully
+no_losses = True
+
+# ----------------------------------------------------------------
+# SECTION 4 — DERIVED GEOMETRY
+# Computed from experimental inputs only. No assumptions.
+# ----------------------------------------------------------------
+r_mid   = (r_tip + r_hub) / 2.0         # mean radius [m]
+omega   = RPM * 2 * np.pi / 60.0        # angular velocity [rad/s]
+U_tip   = omega * r_tip                 # tip blade speed [m/s]
+U_mid   = omega * r_mid                 # mean blade speed [m/s]
+U_hub   = omega * r_hub                 # hub blade speed [m/s]
+A_ann   = np.pi * (r_tip**2 - r_hub**2) # annulus area [m^2]
+
+# ----------------------------------------------------------------
+# SECTION 5 — ANALYSIS AND OUTPUT
+# ----------------------------------------------------------------
 print("=== Rotor 37 Blade Speeds ===")
 print(f"  Omega:  {omega:.2f} rad/s")
 print(f"  U_tip:  {U_tip:.2f} m/s")
 print(f"  U_mid:  {U_mid:.2f} m/s")
 print(f"  U_hub:  {U_hub:.2f} m/s")
 
-# inlet Flow Conditions/Axial Velocity from mdot
-MFR = 20.52
-A_ann = np.pi * (r_tip**2 - r_hub**2)
 # Static conditions from isentropic relations
 M1      = 0.4
 T1      = T01 / (1 + (gamma-1)/2 * M1**2)
@@ -41,10 +103,7 @@ print(f"  Static P1:      {P1:.0f} Pa")
 print(f"  Density rho1:   {rho1:.3f} kg/m^3")
 print(f"  Speed of sound: {a1:.2f} m/s")
 print(f"  Axial velocity: {Vax:.2f} m/s")
-print(f"  MFR check:      {rho1 * Vax * A_ann:.2f} kg/s  (target {MFR})")
-
-# Iterate on M1
-from scipy.optimize import brentq
+print(f"  MFR check:      {rho1 * Vax * A_ann:.2f} kg/s  (target {MFR_target})")
 
 def mfr_residual(M):
     T_s = T01 / (1 + (gamma-1)/2 * M**2)
@@ -52,7 +111,7 @@ def mfr_residual(M):
     rho = P_s / (R * T_s)
     a   = np.sqrt(gamma * R * T_s)
     Vax = M * a
-    return rho * Vax * A_ann - MFR
+    return rho * Vax * A_ann - MFR_target
 
 M1_solution = brentq(mfr_residual, 0.1, 0.9)
 
@@ -65,7 +124,7 @@ Vax = M1_solution * a1
 print("\n=== Iterated Inlet Mach ===")
 print(f"  M1 solved:      {M1_solution:.4f}")
 print(f"  Axial velocity: {Vax:.2f} m/s")
-print(f"  MFR check:      {rho1 * Vax * A_ann:.2f} kg/s  (target {MFR})")
+print(f"  MFR check:      {rho1 * Vax * A_ann:.2f} kg/s  (target {MFR_target})")
 
 # Velocity Triangles at Mean Radius
 # Inlet (station 1) - assume axial inlet, no swirl
@@ -75,17 +134,15 @@ W1      = np.sqrt(W1x**2 + W1u**2)   # relative velocity magnitude
 beta1   = np.degrees(np.arctan2(W1u, W1x))  # relative inlet angle
 
 # Rotor total pressure ratio target
-PR      = 2.071        # near peak efficiency from Table 1
-T02     = T01 * (1 + (PR**((gamma-1)/gamma) - 1) / 0.879)  # using eta=0.879
+T02     = T01 * (1 + (PR_target**((gamma-1)/gamma) - 1) / eta_target)
 delta_T0 = T02 - T01   # total temperature rise across rotor
 
 # Euler work equation: delta_T0 = U * delta_Vu / Cp
-Cp      = gamma * R / (gamma - 1)
 delta_Vu = Cp * delta_T0 / U_mid     # change in whirl velocity
 V2u     = delta_Vu                   # exit whirl (inlet whirl = 0)
 W2u     = V2u - U_mid                # relative exit tangential
 W2      = np.sqrt(Vax**2 + W2u**2)
-beta2   = np.degrees(np.arctan(W2u / Vax))
+beta2   = np.degrees(np.arctan2(W2u , Vax))
 
 print("\n=== Velocity Triangles @ Mean Radius ===")
 print(f"  Inlet rel. velocity W1:   {W1:.2f} m/s")
@@ -104,9 +161,7 @@ for name, r, U in [("tip", r_tip, U_tip),
     M1_rel = W1_r / a1
     print(f"  {name}: U={U:.1f} m/s  W1={W1_r:.1f} m/s  M_rel={M1_rel:.3f}")
 
-    # Radial Variation
-import matplotlib.pyplot as plt
-
+# Radial Variation
 spans   = np.linspace(0, 1, 20)          # 0 = hub, 1 = tip
 radii   = r_hub + spans * (r_tip - r_hub)
 
@@ -120,10 +175,10 @@ for r in radii:
     W1u_r   = -U
     W1_r    = np.sqrt(Vax**2 + W1u_r**2)
     M_r     = W1_r / a1
-    b1      = np.degrees(np.arctan(W1u_r / Vax))
+    b1      = np.degrees(np.arctan2(W1u_r , Vax))
     work    = U * delta_Vu          # Euler work ~ U * delta_Vu
     W2u_r   = delta_Vu - U             
-    b2      = np.degrees(np.arctan(W2u_r / Vax)) 
+    b2      = np.degrees(np.arctan2(W2u_r , Vax)) 
     M_rel_list.append(M_r)
     beta1_list.append(b1)
     beta2_list.append(b2)
@@ -166,7 +221,7 @@ for r in radii:
     Vu2      = rVu2_const / r
     work     = U * Vu2 / 1000
     W2u_r    = Vu2 - U
-    b2       = np.degrees(np.arctan(W2u_r / Vax))
+    b2       = np.degrees(np.arctan2(W2u_r , Vax))
     work_fv.append(work)
     beta2_fv.append(b2)
     V2u_fv.append(Vu2)
