@@ -4,468 +4,580 @@ NASA Rotor 37 — Blade Geometry & CFD Domain Builder
 ================================================================================
 Author: Mitchell R. Stolk
 License: MIT
-Reads blade profile coordinates from GrabCAD .curve files and builds a complete
-single-passage CFD domain geometry for use with cfMesh + OpenFOAM.
 
-Source geometry files required (place in same directory):
-    profile.curve   — 6 spanwise blade profiles (0%, 20%, 40%, 60%, 80%, 100%)
+Reads Rotor 37 blade, hub, and shroud curve files and builds a single-passage
+CFD surface geometry for cfMesh + OpenFOAM.
+
+Required input files, placed in the same directory as this script:
+    profile.curve   — 6 spanwise blade profiles: 0%, 20%, 40%, 60%, 80%, 100%
     hub.curve       — hub endwall meridional curve
     shroud.curve    — shroud endwall meridional curve
 
-Units in source files: centimeters — converted to meters throughout.
+Input units:
+    Source curve files are in centimeters. Coordinates are converted to meters
+    during import.
 
-Output STL files:
-    rotor37_blade_capped.stl    — blade surface with hub/tip caps
-    rotor37_hub_surface.stl     — hub endwall (10 deg revolution)
-    rotor37_shroud_surface.stl  — shroud endwall (10 deg revolution)
-    rotor37_inlet.stl           — inlet annular face
-    rotor37_outlet.stl          — outlet annular face
-    rotor37_periodic1.stl       — periodic face at theta_start
-    rotor37_periodic2.stl       — periodic face at theta_start + 10 deg
-    rotor37_cfmesh.stl          — named multi-region STL for cfMesh
+Output files:
+    rotor37_blade.stl             — open blade wall surface for CFD domain
+    rotor37_blade_capped.stl      — capped blade solid, visualization only
+    rotor37_hub_surface.stl       — hub endwall over one passage
+    rotor37_shroud_surface.stl    — shroud endwall over one passage
+    rotor37_inlet.stl             — inlet face
+    rotor37_outlet.stl            — outlet face
+    rotor37_periodic1.stl         — first periodic side face
+    rotor37_periodic2.stl         — second periodic side face
+    rotor37_cfmesh.stl            — named multi-region STL for cfMesh
+    rotor37_blade_sections.png    — diagnostic geometry plot
 
 Passage geometry:
-    36 blades → 10 deg passage arc
-    One blade passage with periodic boundary conditions on circumferential faces
-    Zero tip clearance (standard for initial validation runs)
+    36 blades -> 10 degree passage sector
+    Zero tip clearance for initial validation runs
 
-References:
+Reference:
     Reid, L. and Moore, R.D. (1978). Design and Overall Performance of Four
     Highly Loaded, High-Speed Inlet Stages for an Advanced High-Pressure-Ratio
     Core Compressor. NASA Technical Paper 1337.
-
 ================================================================================
 """
 
-import numpy as np
+from pathlib import Path
+
 import matplotlib.pyplot as plt
-from mpl_toolkits.mplot3d import Axes3D
+import numpy as np
 from stl import mesh as stl_mesh
 
 
-# ============================================================
-# SECTION 1 — READ CURVE FILES
-# ============================================================
+# =============================================================================
+# USER SETTINGS
+# =============================================================================
+
+N_BLADES = 36
+THETA = 2.0 * np.pi / N_BLADES
+N_ENDWALL_PTS = 250
+N_END_FACE_RADIAL = 30
+
+PROFILE_FILE = "profile.curve"
+HUB_FILE = "hub.curve"
+SHROUD_FILE = "shroud.curve"
+
+OUTPUT_BLADE = "rotor37_blade.stl"
+OUTPUT_BLADE_CAPPED = "rotor37_blade_capped.stl"
+OUTPUT_HUB = "rotor37_hub_surface.stl"
+OUTPUT_SHROUD = "rotor37_shroud_surface.stl"
+OUTPUT_INLET = "rotor37_inlet.stl"
+OUTPUT_OUTLET = "rotor37_outlet.stl"
+OUTPUT_PERIODIC1 = "rotor37_periodic1.stl"
+OUTPUT_PERIODIC2 = "rotor37_periodic2.stl"
+OUTPUT_CFMESH = "rotor37_cfmesh.stl"
+OUTPUT_PLOT = "rotor37_blade_sections.png"
+
+
+# =============================================================================
+# GENERAL UTILITIES
+# =============================================================================
+
+def print_banner(title):
+    print("\n" + "=" * 60)
+    print(f"  {title}")
+    print("=" * 60)
+
+
+def radius_xy(points):
+    return np.sqrt(points[:, 0] ** 2 + points[:, 1] ** 2)
+
+
+def theta_xy(points):
+    return np.arctan2(points[:, 1], points[:, 0])
+
+
+def rotate_about_z(points, angle):
+    """Rotate an array of XYZ points about the Z axis."""
+    c = np.cos(angle)
+    s = np.sin(angle)
+
+    rotated = points.copy()
+    rotated[:, 0] = points[:, 0] * c - points[:, 1] * s
+    rotated[:, 1] = points[:, 0] * s + points[:, 1] * c
+
+    return rotated
+
+
+def resample_curve_by_z(points, n_points):
+    """
+    Resample a meridional curve to a fixed number of points using Z as the
+    interpolation coordinate.
+
+    This gives hub and shroud matching point counts so the periodic and end-face
+    patches can share clean edge topology.
+    """
+    points_sorted = points[np.argsort(points[:, 2])]
+
+    z_old = points_sorted[:, 2]
+    x_old = points_sorted[:, 0]
+    y_old = points_sorted[:, 1]
+
+    z_new = np.linspace(z_old[0], z_old[-1], n_points)
+    x_new = np.interp(z_new, z_old, x_old)
+    y_new = np.interp(z_new, z_old, y_old)
+
+    return np.column_stack([x_new, y_new, z_new])
+
+
+def radius_from_curve_at_z(curve_points, z_query):
+    """Interpolate radius from a hub or shroud meridional curve at query Z values."""
+    order = np.argsort(curve_points[:, 2])
+    z_curve = curve_points[order, 2]
+    r_curve = radius_xy(curve_points[order])
+
+    return np.interp(z_query, z_curve, r_curve)
+
+
+# =============================================================================
+# FILE READERS
+# =============================================================================
 
 def read_curve_file(filepath):
     """
     Read a .curve file and return a dict of named profiles.
 
-    Handles files with # section headers and files with raw numbers only.
-    Each profile is a numpy array of shape (N, 3) — X, Y, Z in meters.
-    Source files are in centimeters; division by 100 converts on read.
+    Handles files with section headers beginning with '#'. If a file has no
+    section headers, the entire file is treated as one profile. Coordinates are
+    converted from centimeters to meters.
     """
     profiles = {}
     current_label = None
     current_points = []
 
-    with open(filepath, 'r') as f:
+    filepath = Path(filepath)
+
+    with filepath.open("r") as f:
         for line in f:
             line = line.strip()
+
             if not line:
                 continue
-            if line.startswith('#'):
+
+            if line.startswith("#"):
                 if current_label is not None and current_points:
-                    profiles[current_label] = np.array(current_points) / 100.0
+                    profiles[current_label] = np.array(current_points, dtype=float) / 100.0
+
                 current_label = line[1:].strip()
                 current_points = []
-            else:
-                try:
-                    vals = [float(v) for v in line.split()]
-                    if len(vals) == 3:
-                        current_points.append(vals)
-                except ValueError:
-                    continue
+                continue
 
-    # Handle files with no section headers — treat entire file as one profile
+            try:
+                values = [float(v) for v in line.split()]
+            except ValueError:
+                continue
+
+            if len(values) == 3:
+                current_points.append(values)
+
     if current_label is None and current_points:
-        label = filepath.replace('\\', '/').split('/')[-1]
-        profiles[label] = np.array(current_points) / 100.0
+        profiles[filepath.name] = np.array(current_points, dtype=float) / 100.0
     elif current_label is not None and current_points:
-        profiles[current_label] = np.array(current_points) / 100.0
+        profiles[current_label] = np.array(current_points, dtype=float) / 100.0
 
     return profiles
 
 
-# Read all three curve files
-blade_profiles = read_curve_file('profile.curve')
-hub_profile    = read_curve_file('hub.curve')
-shroud_profile = read_curve_file('shroud.curve')
+# =============================================================================
+# STL WRITERS
+# =============================================================================
 
-print("=" * 60)
-print("  Geometry Files Loaded")
-print("=" * 60)
-print(f"  Blade profiles: {len(blade_profiles)}")
-for label, pts in blade_profiles.items():
-    print(f"    {label}: {len(pts)} points")
-print(f"  Hub sections:    {len(hub_profile)}")
-print(f"  Shroud sections: {len(shroud_profile)}")
+def save_mesh(mesh_obj, filename, message=None):
+    mesh_obj.update_normals()
+    mesh_obj.save(filename)
+
+    if message:
+        print(message)
 
 
-# ============================================================
-# SECTION 2 — VISUALISE BLADE SECTIONS
-# ============================================================
-
-fig = plt.figure(figsize=(14, 8))
-ax  = fig.add_subplot(111, projection='3d')
-
-colors = plt.cm.viridis(np.linspace(0, 1, len(blade_profiles)))
-for (label, pts), color in zip(blade_profiles.items(), colors):
-    ax.plot(pts[:, 2], pts[:, 1], pts[:, 0], color=color, linewidth=1.5, label=label)
-
-for label, pts in hub_profile.items():
-    ax.plot(pts[:, 2], pts[:, 1], pts[:, 0], 'k-', linewidth=2.0, label='Hub')
-
-for label, pts in shroud_profile.items():
-    ax.plot(pts[:, 2], pts[:, 1], pts[:, 0], 'r-', linewidth=2.0, label='Shroud')
-
-ax.set_xlabel('Z — Axial [m]')
-ax.set_ylabel('Y — Tangential [m]')
-ax.set_zlabel('X — Radial [m]')
-ax.set_title('NASA Rotor 37 — Blade Sections with Hub and Shroud')
-ax.view_init(elev=25, azim=-50)
-ax.legend(fontsize=7, loc='upper left')
-plt.tight_layout()
-plt.savefig('rotor37_blade_sections.png', dpi=150)
-plt.show()
-print("\n  Plot saved: rotor37_blade_sections.png")
-
-
-# ============================================================
-# SECTION 3 — STL UTILITY FUNCTIONS
-# ============================================================
-
-def revolve_curve(pts, angle):
-    """Rotate a set of points by angle (radians) around the Z axis."""
-    cos_a   = np.cos(angle)
-    sin_a   = np.sin(angle)
-    rotated = pts.copy()
-    rotated[:, 0] = pts[:, 0] * cos_a - pts[:, 1] * sin_a
-    rotated[:, 1] = pts[:, 0] * sin_a + pts[:, 1] * cos_a
-    return rotated
-
-
-def profiles_to_stl(profiles_dict, filename):
-    """
-    Triangulate a blade surface from ordered spanwise profiles and save as STL.
-    Adjacent profiles are connected with a strip of triangles.
-    """
+def blade_profiles_to_stl(profiles_dict, filename):
+    """Triangulate an open blade wall surface from ordered spanwise profiles."""
     profile_list = list(profiles_dict.values())
-    n_profiles   = len(profile_list)
-    n_points     = len(profile_list[0])
-    n_triangles  = (n_profiles - 1) * (n_points - 1) * 2
-    blade_mesh   = stl_mesh.Mesh(np.zeros(n_triangles, dtype=stl_mesh.Mesh.dtype))
+    n_profiles = len(profile_list)
+    n_points = len(profile_list[0])
+    n_triangles = (n_profiles - 1) * (n_points - 1) * 2
+
+    blade_mesh = stl_mesh.Mesh(np.zeros(n_triangles, dtype=stl_mesh.Mesh.dtype))
 
     tri_idx = 0
     for i in range(n_profiles - 1):
         p0 = profile_list[i]
         p1 = profile_list[i + 1]
+
         for j in range(n_points - 1):
-            blade_mesh.vectors[tri_idx][0] = p0[j]
-            blade_mesh.vectors[tri_idx][1] = p1[j]
-            blade_mesh.vectors[tri_idx][2] = p0[j + 1]
-            tri_idx += 1
-            blade_mesh.vectors[tri_idx][0] = p1[j]
-            blade_mesh.vectors[tri_idx][1] = p1[j + 1]
-            blade_mesh.vectors[tri_idx][2] = p0[j + 1]
+            blade_mesh.vectors[tri_idx] = [p0[j], p1[j], p0[j + 1]]
             tri_idx += 1
 
-    blade_mesh.update_normals()
-    blade_mesh.save(filename)
-    print(f"  Saved: {filename} ({n_triangles} triangles)")
+            blade_mesh.vectors[tri_idx] = [p1[j], p1[j + 1], p0[j + 1]]
+            tri_idx += 1
+
+    save_mesh(blade_mesh, filename, f"  Saved: {filename} ({n_triangles} triangles)")
 
 
-def add_caps_to_blade(profiles_dict, filename):
+def capped_blade_to_stl(profiles_dict, filename):
     """
-    Build a watertight blade STL by adding hub and tip end caps.
-    Each cap is a fan of triangles from the profile centroid.
+    Build a capped blade STL for visualization only.
+
+    The capped blade is not used in the final cfMesh fluid-domain STL because
+    the fluid domain should use the open blade wall surface.
     """
     profile_list = list(profiles_dict.values())
-    hub_section  = profile_list[0]    # 0% span
-    tip_section  = profile_list[-1]   # 100% span
-    n            = len(hub_section)
+    hub_section = profile_list[0]
+    tip_section = profile_list[-1]
+    n_points = len(hub_section)
 
-    hub_centre = hub_section.mean(axis=0)
-    tip_centre = tip_section.mean(axis=0)
+    hub_center = hub_section.mean(axis=0)
+    tip_center = tip_section.mean(axis=0)
 
-    n_cap_tris   = (n - 1) * 2
-    n_blade_tris = (len(profile_list) - 1) * (n - 1) * 2
-    n_total      = n_blade_tris + n_cap_tris * 2
+    n_blade_tris = (len(profile_list) - 1) * (n_points - 1) * 2
+    n_cap_tris = (n_points - 1) * 2
+    n_total = n_blade_tris + 2 * n_cap_tris
 
     full_mesh = stl_mesh.Mesh(np.zeros(n_total, dtype=stl_mesh.Mesh.dtype))
-    tri_idx   = 0
 
-    # Blade surface
+    tri_idx = 0
+
     for i in range(len(profile_list) - 1):
         p0 = profile_list[i]
         p1 = profile_list[i + 1]
-        for j in range(n - 1):
-            full_mesh.vectors[tri_idx][0] = p0[j]
-            full_mesh.vectors[tri_idx][1] = p1[j]
-            full_mesh.vectors[tri_idx][2] = p0[j + 1]
-            tri_idx += 1
-            full_mesh.vectors[tri_idx][0] = p1[j]
-            full_mesh.vectors[tri_idx][1] = p1[j + 1]
-            full_mesh.vectors[tri_idx][2] = p0[j + 1]
+
+        for j in range(n_points - 1):
+            full_mesh.vectors[tri_idx] = [p0[j], p1[j], p0[j + 1]]
             tri_idx += 1
 
-    # Hub cap
-    for j in range(n - 1):
-        full_mesh.vectors[tri_idx][0] = hub_centre
-        full_mesh.vectors[tri_idx][1] = hub_section[j + 1]
-        full_mesh.vectors[tri_idx][2] = hub_section[j]
+            full_mesh.vectors[tri_idx] = [p1[j], p1[j + 1], p0[j + 1]]
+            tri_idx += 1
+
+    for j in range(n_points - 1):
+        full_mesh.vectors[tri_idx] = [hub_center, hub_section[j + 1], hub_section[j]]
         tri_idx += 1
 
-    # Tip cap
-    for j in range(n - 1):
-        full_mesh.vectors[tri_idx][0] = tip_centre
-        full_mesh.vectors[tri_idx][1] = tip_section[j]
-        full_mesh.vectors[tri_idx][2] = tip_section[j + 1]
+    for j in range(n_points - 1):
+        full_mesh.vectors[tri_idx] = [tip_center, tip_section[j], tip_section[j + 1]]
         tri_idx += 1
 
-    full_mesh.update_normals()
-    full_mesh.save(filename)
-    print(f"  Saved: {filename} ({n_total} triangles, capped)")
+    save_mesh(full_mesh, filename, f"  Saved: {filename} ({n_total} triangles, capped)")
 
 
-def curve_to_surface_stl(pts, angle, filename):
-    """
-    Create a ruled surface by revolving a meridional curve by angle (radians).
-    Used to build hub and shroud endwall surfaces.
-    """
-    pts2    = revolve_curve(pts, angle)
-    n       = len(pts)
-    n_tris  = (n - 1) * 2
-    s       = stl_mesh.Mesh(np.zeros(n_tris, dtype=stl_mesh.Mesh.dtype))
+def curve_to_revolved_surface_stl(points_start, angle, filename):
+    """Create a ruled surface by rotating a meridional curve through one passage angle."""
+    points_end = rotate_about_z(points_start, angle)
+    n = len(points_start)
+    n_triangles = (n - 1) * 2
+
+    surface = stl_mesh.Mesh(np.zeros(n_triangles, dtype=stl_mesh.Mesh.dtype))
+
     tri_idx = 0
     for j in range(n - 1):
-        s.vectors[tri_idx][0] = pts[j]
-        s.vectors[tri_idx][1] = pts[j + 1]
-        s.vectors[tri_idx][2] = pts2[j]
+        surface.vectors[tri_idx] = [points_start[j], points_start[j + 1], points_end[j]]
         tri_idx += 1
-        s.vectors[tri_idx][0] = pts2[j]
-        s.vectors[tri_idx][1] = pts[j + 1]
-        s.vectors[tri_idx][2] = pts2[j + 1]
+
+        surface.vectors[tri_idx] = [points_end[j], points_start[j + 1], points_end[j + 1]]
         tri_idx += 1
-    s.save(filename)
-    print(f"  Saved: {filename} ({n_tris} triangles)")
+
+    save_mesh(surface, filename, f"  Saved: {filename} ({n_triangles} triangles)")
 
 
-def make_annular_face_stl(r_hub_val, r_tip_val, z_val, angle, filename,
-                          n_r=20, n_theta=20, theta_start=0.0):
+def end_face_to_stl(hub_start, hub_end, shroud_start, shroud_end, filename, n_radial=N_END_FACE_RADIAL):
     """
-    Create an annular face at constant Z for inlet or outlet patches.
-    Spans from r_hub_val to r_tip_val over the passage angle.
-    """
-    r_vals     = np.linspace(r_hub_val, r_tip_val, n_r)
-    theta_vals = np.linspace(theta_start, theta_start + angle, n_theta)
-    n_tris     = (n_r - 1) * (n_theta - 1) * 2
-    s          = stl_mesh.Mesh(np.zeros(n_tris, dtype=stl_mesh.Mesh.dtype))
-    tri_idx    = 0
-    for i in range(n_r - 1):
-        for j in range(n_theta - 1):
-            p00 = np.array([r_vals[i]   * np.cos(theta_vals[j]),   r_vals[i]   * np.sin(theta_vals[j]),   z_val])
-            p10 = np.array([r_vals[i+1] * np.cos(theta_vals[j]),   r_vals[i+1] * np.sin(theta_vals[j]),   z_val])
-            p01 = np.array([r_vals[i]   * np.cos(theta_vals[j+1]), r_vals[i]   * np.sin(theta_vals[j+1]), z_val])
-            p11 = np.array([r_vals[i+1] * np.cos(theta_vals[j+1]), r_vals[i+1] * np.sin(theta_vals[j+1]), z_val])
-            s.vectors[tri_idx][0] = p00
-            s.vectors[tri_idx][1] = p10
-            s.vectors[tri_idx][2] = p01
-            tri_idx += 1
-            s.vectors[tri_idx][0] = p10
-            s.vectors[tri_idx][1] = p11
-            s.vectors[tri_idx][2] = p01
-            tri_idx += 1
-    s.save(filename)
-    print(f"  Saved: {filename} ({n_tris} triangles)")
+    Create an inlet or outlet face from exact neighboring patch corner points.
 
-
-def make_periodic_face_stl(hub_pts, shr_pts, filename, n_pts=200):
+    The face is built from two radial edges:
+        periodic1 side: hub_start -> shroud_start
+        periodic2 side: hub_end   -> shroud_end
     """
-    Create a ruled surface connecting the hub edge to the shroud edge.
-    Used for periodic boundary faces on the circumferential sides.
-    Resamples both curves to n_pts to handle mismatched point counts.
-    """
-    def resample(pts, n):
-        t_old = np.linspace(0, 1, len(pts))
-        t_new = np.linspace(0, 1, n)
-        return np.column_stack([
-            np.interp(t_new, t_old, pts[:, 0]),
-            np.interp(t_new, t_old, pts[:, 1]),
-            np.interp(t_new, t_old, pts[:, 2]),
-        ])
+    n = n_radial
+    n_triangles = (n - 1) * 2
+    surface = stl_mesh.Mesh(np.zeros(n_triangles, dtype=stl_mesh.Mesh.dtype))
 
-    hub_r   = resample(hub_pts, n_pts)
-    shr_r   = resample(shr_pts, n_pts)
-    n_tris  = (n_pts - 1) * 2
-    s       = stl_mesh.Mesh(np.zeros(n_tris, dtype=stl_mesh.Mesh.dtype))
+    alpha = np.linspace(0.0, 1.0, n)
+    edge_1 = np.array([hub_start + a * (shroud_start - hub_start) for a in alpha])
+    edge_2 = np.array([hub_end + a * (shroud_end - hub_end) for a in alpha])
+
     tri_idx = 0
-    for j in range(n_pts - 1):
-        s.vectors[tri_idx][0] = hub_r[j]
-        s.vectors[tri_idx][1] = shr_r[j]
-        s.vectors[tri_idx][2] = hub_r[j + 1]
+    for i in range(n - 1):
+        p00 = edge_1[i]
+        p10 = edge_1[i + 1]
+        p01 = edge_2[i]
+        p11 = edge_2[i + 1]
+
+        surface.vectors[tri_idx] = [p00, p10, p01]
         tri_idx += 1
-        s.vectors[tri_idx][0] = shr_r[j]
-        s.vectors[tri_idx][1] = shr_r[j + 1]
-        s.vectors[tri_idx][2] = hub_r[j + 1]
+
+        surface.vectors[tri_idx] = [p10, p11, p01]
         tri_idx += 1
-    s.save(filename)
-    print(f"  Saved: {filename} ({n_tris} triangles)")
+
+    save_mesh(surface, filename, f"  Saved: {filename} ({n_triangles} triangles)")
 
 
-def write_named_stl(meshes_dict, filename):
+def periodic_face_to_stl(hub_edge, shroud_edge, filename):
+    """Create a periodic side face by connecting matching hub and shroud edge points."""
+    if len(hub_edge) != len(shroud_edge):
+        raise ValueError(
+            "Hub and shroud point counts must match for watertight periodic faces. "
+            f"Got hub={len(hub_edge)}, shroud={len(shroud_edge)}."
+        )
+
+    n = len(hub_edge)
+    n_triangles = (n - 1) * 2
+    surface = stl_mesh.Mesh(np.zeros(n_triangles, dtype=stl_mesh.Mesh.dtype))
+
+    tri_idx = 0
+    for j in range(n - 1):
+        surface.vectors[tri_idx] = [hub_edge[j], shroud_edge[j], hub_edge[j + 1]]
+        tri_idx += 1
+
+        surface.vectors[tri_idx] = [shroud_edge[j], shroud_edge[j + 1], hub_edge[j + 1]]
+        tri_idx += 1
+
+    save_mesh(surface, filename, f"  Saved: {filename} ({n_triangles} triangles)")
+
+
+def write_named_ascii_stl(meshes_dict, filename, flip_winding=True):
     """
-    Write a single ASCII STL with named solid regions for cfMesh.
+    Write a named multi-region ASCII STL for cfMesh.
 
-    cfMesh requires one STL file with named 'solid' blocks — one per patch.
-    Triangle winding is flipped so normals point into the fluid domain.
+    cfMesh reads each 'solid name' block as a separate boundary patch.
     """
-    with open(filename, 'w') as f:
-        for name, m in meshes_dict.items():
-            f.write(f"solid {name}\n")
-            for tri in m.vectors:
-                v0, v1, v2 = tri[0], tri[2], tri[1]   # flipped winding
-                n    = np.cross(v1 - v0, v2 - v0)
-                norm = np.linalg.norm(n)
-                if norm > 0:
-                    n = n / norm
-                f.write(f"  facet normal {n[0]:.6e} {n[1]:.6e} {n[2]:.6e}\n")
-                f.write(f"    outer loop\n")
+    with open(filename, "w") as f:
+        for patch_name, mesh_obj in meshes_dict.items():
+            f.write(f"solid {patch_name}\n")
+
+            for tri in mesh_obj.vectors:
+                if flip_winding:
+                    v0, v1, v2 = tri[0], tri[2], tri[1]
+                else:
+                    v0, v1, v2 = tri[0], tri[1], tri[2]
+
+                normal = np.cross(v1 - v0, v2 - v0)
+                norm = np.linalg.norm(normal)
+                if norm > 0.0:
+                    normal = normal / norm
+
+                f.write(f"  facet normal {normal[0]:.6e} {normal[1]:.6e} {normal[2]:.6e}\n")
+                f.write("    outer loop\n")
                 f.write(f"      vertex {v0[0]:.6e} {v0[1]:.6e} {v0[2]:.6e}\n")
                 f.write(f"      vertex {v1[0]:.6e} {v1[1]:.6e} {v1[2]:.6e}\n")
                 f.write(f"      vertex {v2[0]:.6e} {v2[1]:.6e} {v2[2]:.6e}\n")
-                f.write(f"    endloop\n")
-                f.write(f"  endfacet\n")
-            f.write(f"endsolid {name}\n")
+                f.write("    endloop\n")
+                f.write("  endfacet\n")
+
+            f.write(f"endsolid {patch_name}\n")
+
     print(f"  Saved: {filename}")
 
 
-# ============================================================
-# SECTION 4 — BLADE STL
-# ============================================================
+# =============================================================================
+# DIAGNOSTICS
+# =============================================================================
 
-print("\n" + "=" * 60)
-print("  Exporting Blade STL")
-print("=" * 60)
+def plot_blade_sections(blade_profiles, hub_profile, shroud_profile, filename):
+    fig = plt.figure(figsize=(14, 8))
+    ax = fig.add_subplot(111, projection="3d")
 
-profiles_to_stl(blade_profiles, 'rotor37_blade.stl')
-add_caps_to_blade(blade_profiles, 'rotor37_blade_capped.stl')
+    colors = plt.cm.viridis(np.linspace(0, 1, len(blade_profiles)))
 
+    for (label, points), color in zip(blade_profiles.items(), colors):
+        ax.plot(points[:, 2], points[:, 1], points[:, 0], color=color, linewidth=1.5, label=label)
 
-# ============================================================
-# SECTION 5 — PASSAGE DOMAIN
-# ============================================================
+    for points in hub_profile.values():
+        ax.plot(points[:, 2], points[:, 1], points[:, 0], "k-", linewidth=2.0, label="Hub")
 
-# Rotor 37: 36 blades → 10 degree passage arc
-N_BLADES    = 36
-THETA       = 2 * np.pi / N_BLADES   # 10 degrees in radians
-Z_INLET     = -0.0419                 # axial position of inlet face [m]
-Z_OUTLET    =  0.1067                 # axial position of outlet face [m]
+    for points in shroud_profile.values():
+        ax.plot(points[:, 2], points[:, 1], points[:, 0], "r-", linewidth=2.0, label="Shroud")
 
-print("\n" + "=" * 60)
-print("  Building Passage Domain")
-print("=" * 60)
+    ax.set_xlabel("Z — Axial [m]")
+    ax.set_ylabel("Y — Tangential [m]")
+    ax.set_zlabel("X — Radial [m]")
+    ax.set_title("NASA Rotor 37 — Blade Sections with Hub and Shroud")
+    ax.view_init(elev=25, azim=-50)
+    ax.legend(fontsize=7, loc="upper left")
 
-hub_pts = list(hub_profile.values())[0]
-shr_pts = list(shroud_profile.values())[0]
+    plt.tight_layout()
+    plt.savefig(filename, dpi=150)
+    plt.show()
 
-# ----------------------------------------------------------
-# Angular alignment
-# ----------------------------------------------------------
-# The hub, shroud, and blade hub section must all start at
-# the same circumferential angle. The blade defines the
-# reference; hub and shroud are rotated to match.
-blade_pts_ref     = list(blade_profiles.values())[0]
-blade_theta_start = np.arctan2(blade_pts_ref[0, 1], blade_pts_ref[0, 0])
-hub_correction    = blade_theta_start - np.arctan2(hub_pts[0, 1], hub_pts[0, 0])
-shr_correction    = blade_theta_start - np.arctan2(shr_pts[0, 1], shr_pts[0, 0])
-
-print(f"  Blade reference angle: {np.degrees(blade_theta_start):.3f} deg")
-print(f"  Hub correction:        {np.degrees(hub_correction):.3f} deg")
-print(f"  Shroud correction:     {np.degrees(shr_correction):.3f} deg")
-
-hub_pts_aligned = revolve_curve(hub_pts, hub_correction)
-shr_pts_aligned = revolve_curve(shr_pts, shr_correction)
-
-# ----------------------------------------------------------
-# Endwall surfaces
-# ----------------------------------------------------------
-curve_to_surface_stl(hub_pts_aligned, THETA, 'rotor37_hub_surface.stl')
-curve_to_surface_stl(shr_pts_aligned, THETA, 'rotor37_shroud_surface.stl')
-
-# ----------------------------------------------------------
-# Inlet and outlet annular faces
-# ----------------------------------------------------------
-r_hub_inlet  = np.sqrt(hub_pts_aligned[0,  0]**2 + hub_pts_aligned[0,  1]**2)
-r_tip_inlet  = np.sqrt(shr_pts_aligned[0,  0]**2 + shr_pts_aligned[0,  1]**2)
-r_hub_outlet = np.sqrt(hub_pts_aligned[-1, 0]**2 + hub_pts_aligned[-1, 1]**2)
-r_tip_outlet = np.sqrt(shr_pts_aligned[-1, 0]**2 + shr_pts_aligned[-1, 1]**2)
-
-theta_inlet  = np.arctan2(hub_pts_aligned[0,  1], hub_pts_aligned[0,  0])
-theta_outlet = np.arctan2(hub_pts_aligned[-1, 1], hub_pts_aligned[-1, 0])
-
-print(f"  Inlet:  r_hub={r_hub_inlet:.4f}  r_tip={r_tip_inlet:.4f}  theta={np.degrees(theta_inlet):.3f} deg")
-print(f"  Outlet: r_hub={r_hub_outlet:.4f}  r_tip={r_tip_outlet:.4f}  theta={np.degrees(theta_outlet):.3f} deg")
-
-make_annular_face_stl(r_hub_inlet,  r_tip_inlet,  Z_INLET,  THETA, 'rotor37_inlet.stl',  theta_start=theta_inlet)
-make_annular_face_stl(r_hub_outlet, r_tip_outlet, Z_OUTLET, THETA, 'rotor37_outlet.stl', theta_start=theta_outlet)
-
-# ----------------------------------------------------------
-# Periodic faces
-# ----------------------------------------------------------
-# Periodic 1 — at passage start (theta_inlet)
-make_periodic_face_stl(hub_pts_aligned, shr_pts_aligned, 'rotor37_periodic1.stl')
-
-# Periodic 2 — at passage end (theta_inlet + 10 deg)
-hub_pts_rotated = revolve_curve(hub_pts_aligned, THETA)
-shr_pts_rotated = revolve_curve(shr_pts_aligned, THETA)
-make_periodic_face_stl(hub_pts_rotated, shr_pts_rotated, 'rotor37_periodic2.stl')
-
-print("\n  Passage domain complete.")
+    print(f"\n  Plot saved: {filename}")
 
 
-# ============================================================
-# SECTION 6 — NAMED MULTI-REGION STL FOR cfMesh
-# ============================================================
+def print_geometry_loaded_summary(blade_profiles, hub_profile, shroud_profile):
+    print_banner("Geometry Files Loaded")
+    print(f"  Blade profiles: {len(blade_profiles)}")
 
-print("\n" + "=" * 60)
-print("  Exporting named multi-region STL for cfMesh")
-print("=" * 60)
+    for label, points in blade_profiles.items():
+        print(f"    {label}: {len(points)} points")
 
-named_meshes = {
-    'blade':     stl_mesh.Mesh.from_file('rotor37_blade_capped.stl'),
-    'hub':       stl_mesh.Mesh.from_file('rotor37_hub_surface.stl'),
-    'shroud':    stl_mesh.Mesh.from_file('rotor37_shroud_surface.stl'),
-    'inlet':     stl_mesh.Mesh.from_file('rotor37_inlet.stl'),
-    'outlet':    stl_mesh.Mesh.from_file('rotor37_outlet.stl'),
-    'periodic1': stl_mesh.Mesh.from_file('rotor37_periodic1.stl'),
-    'periodic2': stl_mesh.Mesh.from_file('rotor37_periodic2.stl'),
-}
-write_named_stl(named_meshes, 'rotor37_cfmesh.stl')
+    print(f"  Hub sections:    {len(hub_profile)}")
+    print(f"  Shroud sections: {len(shroud_profile)}")
 
 
-# ============================================================
-# SECTION 7 — DIAGNOSTICS
-# ============================================================
+def print_edge_compatibility(hub_points, shroud_points):
+    print("\n=== Hub/Shroud Edge Compatibility Check ===")
+    print(f"Hub points:    {len(hub_points)}")
+    print(f"Shroud points: {len(shroud_points)}")
 
-print("\n" + "=" * 60)
-print("  Angular Alignment Diagnostic")
-print("=" * 60)
-for fname in ['rotor37_blade_capped.stl', 'rotor37_hub_surface.stl', 'rotor37_shroud_surface.stl']:
-    m      = stl_mesh.Mesh.from_file(fname)
-    pts    = m.vectors.reshape(-1, 3)
-    angles = np.degrees(np.arctan2(pts[:, 1], pts[:, 0]))
-    print(f"  {fname}")
-    print(f"    Z:     {pts[:,2].min():.4f} to {pts[:,2].max():.4f} m")
-    print(f"    Theta: {angles.min():.2f} to {angles.max():.2f} deg")
+    print(f"Hub inlet Z:    {hub_points[0, 2]:.8f}")
+    print(f"Shroud inlet Z: {shroud_points[0, 2]:.8f}")
 
-print("\n" + "=" * 60)
-print("  Coordinate Summary")
-print("=" * 60)
-hub_pts_raw = list(hub_profile.values())[0]
-shr_pts_raw = list(shroud_profile.values())[0]
-bld_pts_raw = list(blade_profiles.values())[0]
-print(f"  Hub    X: {hub_pts_raw[:,0].min():.4f} to {hub_pts_raw[:,0].max():.4f} m  |  Z: {hub_pts_raw[:,2].min():.4f} to {hub_pts_raw[:,2].max():.4f} m")
-print(f"  Shroud X: {shr_pts_raw[:,0].min():.4f} to {shr_pts_raw[:,0].max():.4f} m  |  Z: {shr_pts_raw[:,2].min():.4f} to {shr_pts_raw[:,2].max():.4f} m")
-print(f"  Blade  Z: {bld_pts_raw[:,2].min():.4f} to {bld_pts_raw[:,2].max():.4f} m")
-print(f"  Hub outlet theta: {np.degrees(theta_outlet):.3f} deg")
+    print(f"Hub outlet Z:    {hub_points[-1, 2]:.8f}")
+    print(f"Shroud outlet Z: {shroud_points[-1, 2]:.8f}")
+
+    print(f"Inlet Z difference:  {abs(hub_points[0, 2] - shroud_points[0, 2]):.8e}")
+    print(f"Outlet Z difference: {abs(hub_points[-1, 2] - shroud_points[-1, 2]):.8e}")
+
+
+def print_surface_extents(filenames):
+    print_banner("Angular Alignment Diagnostic")
+
+    for filename in filenames:
+        mesh_obj = stl_mesh.Mesh.from_file(filename)
+        points = mesh_obj.vectors.reshape(-1, 3)
+        angles = np.degrees(theta_xy(points))
+
+        print(f"  {filename}")
+        print(f"    Z:     {points[:, 2].min():.4f} to {points[:, 2].max():.4f} m")
+        print(f"    Theta: {angles.min():.2f} to {angles.max():.2f} deg")
+
+
+def print_topology_check(blade_profiles, hub_points, shroud_points, theta_outlet):
+    print_banner("Coordinate Summary")
+
+    blade_hub_profile = list(blade_profiles.values())[0]
+    blade_tip_profile = list(blade_profiles.values())[-1]
+
+    r_blade_hub = radius_xy(blade_hub_profile)
+    r_blade_tip = radius_xy(blade_tip_profile)
+    r_hub_curve = radius_xy(hub_points)
+    r_shroud_curve = radius_xy(shroud_points)
+
+    print(f"  Hub    X: {hub_points[:, 0].min():.4f} to {hub_points[:, 0].max():.4f} m  |  Z: {hub_points[:, 2].min():.4f} to {hub_points[:, 2].max():.4f} m")
+    print(f"  Shroud X: {shroud_points[:, 0].min():.4f} to {shroud_points[:, 0].max():.4f} m  |  Z: {shroud_points[:, 2].min():.4f} to {shroud_points[:, 2].max():.4f} m")
+    print(f"  Blade  Z: {blade_hub_profile[:, 2].min():.4f} to {blade_hub_profile[:, 2].max():.4f} m")
+    print(f"  Hub outlet theta: {np.degrees(theta_outlet):.3f} deg")
+
+    r_hub_at_blade_z = radius_from_curve_at_z(hub_points, blade_hub_profile[:, 2])
+    r_shroud_at_blade_z = radius_from_curve_at_z(shroud_points, blade_tip_profile[:, 2])
+
+    hub_gap = r_blade_hub - r_hub_at_blade_z
+    tip_gap = r_shroud_at_blade_z - r_blade_tip
+
+    print("\n=== Blade-to-Endwall Gap Check ===")
+    print(f"  Hub/root gap min:  {hub_gap.min(): .8e} m")
+    print(f"  Hub/root gap max:  {hub_gap.max(): .8e} m")
+    print(f"  Hub/root gap mean: {hub_gap.mean(): .8e} m")
+
+    print(f"  Tip/shroud gap min:  {tip_gap.min(): .8e} m")
+    print(f"  Tip/shroud gap max:  {tip_gap.max(): .8e} m")
+    print(f"  Tip/shroud gap mean: {tip_gap.mean(): .8e} m")
+
+    print("\n=== Topology Check ===")
+    print(f"  Blade hub profile radius:  {r_blade_hub.min():.4f} to {r_blade_hub.max():.4f} m")
+    print(f"  Hub curve radius:          {r_hub_curve.min():.4f} to {r_hub_curve.max():.4f} m")
+    print(f"  Blade tip profile radius:  {r_blade_tip.min():.4f} to {r_blade_tip.max():.4f} m")
+    print(f"  Shroud curve radius:       {r_shroud_curve.min():.4f} to {r_shroud_curve.max():.4f} m")
+
+    print(f"\n  Blade hub Z: {blade_hub_profile[:, 2].min():.4f} to {blade_hub_profile[:, 2].max():.4f} m")
+    print(f"  Hub curve Z: {hub_points[:, 2].min():.4f} to {hub_points[:, 2].max():.4f} m")
+    print(f"\n  Blade tip Z: {blade_tip_profile[:, 2].min():.4f} to {blade_tip_profile[:, 2].max():.4f} m")
+    print(f"  Shroud Z:    {shroud_points[:, 2].min():.4f} to {shroud_points[:, 2].max():.4f} m")
+
+
+# =============================================================================
+# MAIN WORKFLOW
+# =============================================================================
+
+def main():
+    blade_profiles = read_curve_file(PROFILE_FILE)
+    hub_profile = read_curve_file(HUB_FILE)
+    shroud_profile = read_curve_file(SHROUD_FILE)
+
+    print_geometry_loaded_summary(blade_profiles, hub_profile, shroud_profile)
+    plot_blade_sections(blade_profiles, hub_profile, shroud_profile, OUTPUT_PLOT)
+
+    print_banner("Exporting Blade STL")
+    blade_profiles_to_stl(blade_profiles, OUTPUT_BLADE)
+    capped_blade_to_stl(blade_profiles, OUTPUT_BLADE_CAPPED)
+
+    print_banner("Building Passage Domain")
+
+    hub_points_raw = list(hub_profile.values())[0]
+    shroud_points_raw = list(shroud_profile.values())[0]
+    blade_hub_profile = list(blade_profiles.values())[0]
+
+    blade_theta_start = np.arctan2(blade_hub_profile[0, 1], blade_hub_profile[0, 0])
+    hub_correction = blade_theta_start - np.arctan2(hub_points_raw[0, 1], hub_points_raw[0, 0])
+    shroud_correction = blade_theta_start - np.arctan2(shroud_points_raw[0, 1], shroud_points_raw[0, 0])
+
+    print(f"  Blade reference angle: {np.degrees(blade_theta_start):.3f} deg")
+    print(f"  Hub correction:        {np.degrees(hub_correction):.3f} deg")
+    print(f"  Shroud correction:     {np.degrees(shroud_correction):.3f} deg")
+
+    hub_points = rotate_about_z(hub_points_raw, hub_correction)
+    shroud_points = rotate_about_z(shroud_points_raw, shroud_correction)
+
+    hub_points = resample_curve_by_z(hub_points, N_ENDWALL_PTS)
+    shroud_points = resample_curve_by_z(shroud_points, N_ENDWALL_PTS)
+
+    hub_points_rotated = rotate_about_z(hub_points, THETA)
+    shroud_points_rotated = rotate_about_z(shroud_points, THETA)
+
+    print_edge_compatibility(hub_points, shroud_points)
+
+    curve_to_revolved_surface_stl(hub_points, THETA, OUTPUT_HUB)
+    curve_to_revolved_surface_stl(shroud_points, THETA, OUTPUT_SHROUD)
+
+    r_hub_inlet = radius_xy(hub_points[[0]])[0]
+    r_shroud_inlet = radius_xy(shroud_points[[0]])[0]
+    r_hub_outlet = radius_xy(hub_points[[-1]])[0]
+    r_shroud_outlet = radius_xy(shroud_points[[-1]])[0]
+
+    theta_inlet = theta_xy(hub_points[[0]])[0]
+    theta_outlet = theta_xy(hub_points[[-1]])[0]
+
+    print(f"  Inlet:  r_hub={r_hub_inlet:.4f}  r_tip={r_shroud_inlet:.4f}  theta={np.degrees(theta_inlet):.3f} deg")
+    print(f"  Outlet: r_hub={r_hub_outlet:.4f}  r_tip={r_shroud_outlet:.4f}  theta={np.degrees(theta_outlet):.3f} deg")
+
+    end_face_to_stl(
+        hub_points[0],
+        hub_points_rotated[0],
+        shroud_points[0],
+        shroud_points_rotated[0],
+        OUTPUT_INLET,
+    )
+
+    end_face_to_stl(
+        hub_points[-1],
+        hub_points_rotated[-1],
+        shroud_points[-1],
+        shroud_points_rotated[-1],
+        OUTPUT_OUTLET,
+    )
+
+    periodic_face_to_stl(hub_points, shroud_points, OUTPUT_PERIODIC1)
+    periodic_face_to_stl(hub_points_rotated, shroud_points_rotated, OUTPUT_PERIODIC2)
+
+    print("\n  Passage domain complete.")
+
+    print_banner("Exporting named multi-region STL for cfMesh")
+
+    named_meshes = {
+        "blade": stl_mesh.Mesh.from_file(OUTPUT_BLADE),
+        "hub": stl_mesh.Mesh.from_file(OUTPUT_HUB),
+        "shroud": stl_mesh.Mesh.from_file(OUTPUT_SHROUD),
+        "inlet": stl_mesh.Mesh.from_file(OUTPUT_INLET),
+        "outlet": stl_mesh.Mesh.from_file(OUTPUT_OUTLET),
+        "periodic1": stl_mesh.Mesh.from_file(OUTPUT_PERIODIC1),
+        "periodic2": stl_mesh.Mesh.from_file(OUTPUT_PERIODIC2),
+    }
+
+    write_named_ascii_stl(named_meshes, OUTPUT_CFMESH, flip_winding=True)
+
+    print_surface_extents([OUTPUT_BLADE_CAPPED, OUTPUT_HUB, OUTPUT_SHROUD])
+    print_topology_check(blade_profiles, hub_points, shroud_points, theta_outlet)
+
+
+if __name__ == "__main__":
+    main()
