@@ -4,7 +4,8 @@ from pathlib import Path
 # ------------------------------------------------------------
 # Paths
 # ------------------------------------------------------------
-case_dir = Path(r"C:\Users\stolk\Desktop\NASA Rotor 37")
+# folder with the STL files: start Blender from that folder, or put its path here
+case_dir = Path(".").resolve()
 
 sector_stl = case_dir / "rotor37_sector_shell.stl"
 cutters_stl = case_dir / "rotor37_blade_cutters.stl"
