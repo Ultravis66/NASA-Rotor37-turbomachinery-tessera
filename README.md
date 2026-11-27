@@ -1,4 +1,4 @@
-# NASA Rotor 37 — Turbomachinery CFD Project
+# NASA Rotor 37 Turbomachinery CFD Project
 
 A ground-up learning project: from 1D analytical Python to a full CFD simulation in OpenFOAM, using NASA Rotor 37 as the target case throughout.
 
