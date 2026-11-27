@@ -1,0 +1,94 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Written by the solver setup of the mesher GUI
+    \\  /    A nd           | (system/solverSetup.json is the source)
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       volScalarField;
+    location    "0";
+    object      omega;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+dimensions      [0 0 -1 0 0 0 0];
+internalField   uniform 571046.270718232;
+boundaryField
+{
+    inlet
+    {
+        type            inletOutlet;
+        inletValue      uniform 571046.270718232;
+        value           uniform 571046.270718232;
+    }
+    outlet
+    {
+        type            turbulentMixingLengthFrequencyInlet;
+        mixingLength    0.01;
+        value           uniform 571046.270718232;
+    }
+    periodic_1
+    {
+        type            zeroGradient;
+    }
+    periodic_2
+    {
+        type            zeroGradient;
+    }
+    hub
+    {
+        type            omegaWallFunction;
+        value           uniform 571046.270718232;
+    }
+    shroud
+    {
+        type            omegaWallFunction;
+        value           uniform 571046.270718232;
+    }
+    blade_1
+    {
+        type            omegaWallFunction;
+        value           uniform 571046.270718232;
+    }
+    blade_2
+    {
+        type            omegaWallFunction;
+        value           uniform 571046.270718232;
+    }
+    blade_3
+    {
+        type            omegaWallFunction;
+        value           uniform 571046.270718232;
+    }
+    blade_4
+    {
+        type            omegaWallFunction;
+        value           uniform 571046.270718232;
+    }
+    blade_tip
+    {
+        type            omegaWallFunction;
+        value           uniform 571046.270718232;
+    }
+    periodic_on_periodic_1
+    {
+        type            nonConformalCyclic;
+    }
+    periodic_on_periodic_2
+    {
+        type            nonConformalCyclic;
+    }
+    nonConformalError_on_periodic_1
+    {
+        type            nonConformalError;
+    }
+    nonConformalError_on_periodic_2
+    {
+        type            nonConformalError;
+    }
+}
+
+// ************************************************************************* //

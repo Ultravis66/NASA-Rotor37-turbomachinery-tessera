@@ -1,0 +1,14 @@
+FoamFile { format ascii; class dictionary; location "system"; object createNonConformalCouplesDict; }
+// written by tools/solver/sliding.py periodic
+fields no;
+nonConformalCouples
+{
+    periodic
+    {
+        patches         (periodic_1 periodic_2);
+        transform       rotational;
+        rotationAxis    (0 0 1);
+        rotationCentre  (0 0 0);
+        rotationAngle   20;
+    }
+}

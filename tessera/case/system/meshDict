@@ -1,0 +1,111 @@
+FoamFile
+{
+    version     2.0;
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      meshDict;
+}
+
+surfaceFile     "constant/triSurface/Rotor37_cfmesh_gap.stl";
+insideMesh      ( 0.214 0.0 0.025 );
+renameBoundary
+{
+    newPatchNames
+    {
+        inlet
+        {
+            newName                 inlet;
+            type                    patch;
+        }
+        outlet
+        {
+            newName                 outlet;
+            type                    patch;
+        }
+        periodic_1
+        {
+            newName                 periodic_1;
+            type                    patch;
+        }
+        periodic_2
+        {
+            newName                 periodic_2;
+            type                    patch;
+        }
+    }
+}
+
+gapFill
+{
+    tipGap
+    {
+        patches                 ( blade_tip shroud );
+        cellsAcrossGap          3;
+    }
+}
+
+cutCell
+{
+    enabled                 true;
+    exactFlatBoundaries     true;
+}
+
+maxCellSize     0.004;
+localRefinement
+{
+    "blade_.*"
+    {
+        cellSize                0.001;
+        refinementThickness     0.002;
+    }
+    blade_tip
+    {
+        cellSize                0.0005;
+    }
+    hub
+    {
+        cellSize                0.002;
+    }
+    shroud
+    {
+        cellSize                0.002;
+    }
+}
+
+edgeMeshRefinement
+{
+    bladeEdges
+    {
+        edgeFile                "constant/triSurface/blade_edges.vtk";
+        cellSize                0.00025;
+        refinementThickness     0.00075;
+    }
+}
+
+boundaryLayers
+{
+    boundaryLayerArchitecture offsetLayers;
+    patchBoundaryLayers
+    {
+        "blade_[1-4]"
+        {
+            nLayers                 5;
+            thicknessRatio          1.3;
+            maxFirstLayerThickness  5e-05;
+        }
+        hub
+        {
+            nLayers                 5;
+            thicknessRatio          1.3;
+            maxFirstLayerThickness  5e-05;
+        }
+        shroud
+        {
+            nLayers                 5;
+            thicknessRatio          1.3;
+            maxFirstLayerThickness  5e-05;
+        }
+    }
+}
+

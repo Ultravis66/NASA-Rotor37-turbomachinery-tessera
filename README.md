@@ -30,8 +30,10 @@ The rotor operates in the supersonic relative frame at every spanwise location �
 
 - [x] **Phase 1 — 1D Python Analytics**
 - [x] **Phase 2 — Geometry and Domain Building**
-- [ ] **Phase 3 — cfMesh Meshing**
-- [ ] **Phase 4 — OpenFOAM CFD**
+- [x] **Phase 3 — cfMesh Meshing** — done with [Tessera](https://github.com/Ultravis66/tessera), the cfMesh-based mesher: see [tessera/](tessera/README.md)
+- [ ] **Phase 4 — OpenFOAM CFD** — in progress, see [tessera/](tessera/README.md): the choking mass flow passes (20.97 kg/s against the measured 20.93 kg/s, +0.2 %); the speed line (pressure ratio and efficiency at 98 % of choke) is running
+
+**Mesh, flow pictures, results and downloads of the CFD case: [tessera/README.md](tessera/README.md).**
 
 ---
 
@@ -154,7 +156,10 @@ Zero tip clearance is used for this baseline case. The physical tip clearance fo
 
 ## Phase 3 — cfMesh Meshing
 
-**Status:** In progress
+**Status:** Done with Tessera on the two-blade sector with the 0.356 mm tip gap (`Rotor37_cfmesh_gap.stl`):
+1 165 162 cells, offset wall layers on blades, hub and casing, the tip gap filled with cells. Settings, pictures
+and downloads in [tessera/](tessera/README.md). The plan below was the first one, for the single passage
+without the gap.
 
 **Environment:** OpenFOAM 12 + cfMesh compiled from source on WSL2 (Ubuntu 22.04)
 
@@ -171,7 +176,9 @@ Zero tip clearance is used for this baseline case. The physical tip clearance fo
 
 ## Phase 4 — OpenFOAM CFD
 
-**Status:** Planned
+**Status:** In progress with OpenFOAM 14 and Tessera's density-based solver add-on (see [tessera/](tessera/README.md)).
+Choking mass flow 20.97 kg/s against the measured 20.93 kg/s: PASS. The speed line is running. The plan below
+was the first one.
 
 **Solver:** `rhoSimpleFoam` (steady compressible RANS)
 
@@ -206,6 +213,7 @@ NASA-Rotor37-turbomachinery-learning/
 ├── Rotor37.py                  # Phase 1: 1D meanline analysis
 ├── Rotor37_perfmap.py          # Phase 1: Compressor characteristic map
 ├── Rotor37_geometry.py         # Phase 2: Geometry and domain builder
+├── tessera/                    # Phases 3 and 4 with Tessera: case, pictures, results, downloads
 ├── system/
 │   └── meshDict                # cfMesh configuration
 ├── rotor37_radial.png

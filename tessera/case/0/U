@@ -1,0 +1,89 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Written by the solver setup of the mesher GUI
+    \\  /    A nd           | (system/solverSetup.json is the source)
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       volVectorField;
+    location    "0";
+    object      U;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+dimensions      [0 1 -1 0 0 0 0];
+internalField   uniform (0.0 0.0 150.0);
+boundaryField
+{
+    inlet
+    {
+        type            inletOutlet;
+        inletValue      uniform (0.0 0.0 0.0);
+        value           uniform (0.0 0.0 0.0);
+    }
+    outlet
+    {
+        type            totalConditionsInletVelocity;
+        T0              288.15;
+        gamma           1.39992;
+        inletDirection  uniform (0.0 0.0 1.0);
+        value           uniform (0.0 0.0 0.0);
+    }
+    periodic_1
+    {
+        type            MRFnoSlip;
+    }
+    periodic_2
+    {
+        type            MRFnoSlip;
+    }
+    hub
+    {
+        type            MRFnoSlip;
+    }
+    shroud
+    {
+        type            MRFstationaryWall;
+    }
+    blade_1
+    {
+        type            MRFnoSlip;
+    }
+    blade_2
+    {
+        type            MRFnoSlip;
+    }
+    blade_3
+    {
+        type            MRFnoSlip;
+    }
+    blade_4
+    {
+        type            MRFnoSlip;
+    }
+    blade_tip
+    {
+        type            MRFnoSlip;
+    }
+    periodic_on_periodic_1
+    {
+        type            nonConformalCyclic;
+    }
+    periodic_on_periodic_2
+    {
+        type            nonConformalCyclic;
+    }
+    nonConformalError_on_periodic_1
+    {
+        type            nonConformalError;
+    }
+    nonConformalError_on_periodic_2
+    {
+        type            nonConformalError;
+    }
+}
+
+// ************************************************************************* //

@@ -1,0 +1,94 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Written by the solver setup of the mesher GUI
+    \\  /    A nd           | (system/solverSetup.json is the source)
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       volScalarField;
+    location    "0";
+    object      nut;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+dimensions      [0 2 -1 0 0 0 0];
+internalField   uniform 0.0;
+boundaryField
+{
+    inlet
+    {
+        type            calculated;
+        value           uniform 0.0;
+    }
+    outlet
+    {
+        type            calculated;
+        value           uniform 0.0;
+    }
+    periodic_1
+    {
+        type            calculated;
+        value           uniform 0.0;
+    }
+    periodic_2
+    {
+        type            calculated;
+        value           uniform 0.0;
+    }
+    hub
+    {
+        type            nutkWallFunction;
+        value           uniform 0.0;
+    }
+    shroud
+    {
+        type            nutkWallFunction;
+        value           uniform 0.0;
+    }
+    blade_1
+    {
+        type            nutkWallFunction;
+        value           uniform 0.0;
+    }
+    blade_2
+    {
+        type            nutkWallFunction;
+        value           uniform 0.0;
+    }
+    blade_3
+    {
+        type            nutkWallFunction;
+        value           uniform 0.0;
+    }
+    blade_4
+    {
+        type            nutkWallFunction;
+        value           uniform 0.0;
+    }
+    blade_tip
+    {
+        type            nutkWallFunction;
+        value           uniform 0.0;
+    }
+    periodic_on_periodic_1
+    {
+        type            nonConformalCyclic;
+    }
+    periodic_on_periodic_2
+    {
+        type            nonConformalCyclic;
+    }
+    nonConformalError_on_periodic_1
+    {
+        type            nonConformalError;
+    }
+    nonConformalError_on_periodic_2
+    {
+        type            nonConformalError;
+    }
+}
+
+// ************************************************************************* //

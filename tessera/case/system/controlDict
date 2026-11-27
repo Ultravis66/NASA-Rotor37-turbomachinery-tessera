@@ -1,0 +1,71 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Written by the solver setup of the mesher GUI
+    \\  /    A nd           | (system/solverSetup.json is the source)
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+solver            densityFluid;
+startFrom         latestTime;
+startTime         0;
+stopAt            writeNow;
+endTime           6000;
+deltaT            1;
+writeControl      timeStep;
+writeInterval     6000;
+purgeWrite        0;
+writeFormat       binary;
+writePrecision    8;
+writeCompression  off;
+timeFormat        general;
+timePrecision     8;
+runTimeModifiable yes;
+functions
+{
+    flow_inlet
+    {
+        type            surfaceFieldValue;
+        libs            ("libfieldFunctionObjects.so");
+        select          patch;
+        patch           inlet;
+        fields          (phi);
+        operation       sum;
+        writeFields     no;
+        writeControl    timeStep;
+        writeInterval   1;
+        log             no;
+    }
+    flow_outlet
+    {
+        type            surfaceFieldValue;
+        libs            ("libfieldFunctionObjects.so");
+        select          patch;
+        patch           outlet;
+        fields          (phi);
+        operation       sum;
+        writeFields     no;
+        writeControl    timeStep;
+        writeInterval   1;
+        log             no;
+    }
+    yPlus
+    {
+        type            yPlus;
+        libs            ("libfieldFunctionObjects.so");
+        executeControl  writeTime;
+        writeControl    writeTime;
+    }
+}
+
+libs              ("libshockFluidMRF.so" "libdensityFluid.so" "librotatingFrameWork.so");
+
+// ************************************************************************* //

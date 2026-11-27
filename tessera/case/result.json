@@ -1,0 +1,130 @@
+{
+ "variant": "layers_choke",
+ "note": "as layers (the sizes of the earlier mesh r_L1), but only the speed ramp and the points at 100 and 110 kPa",
+ "started": "2026-11-27 08:28:01",
+ "cores": 16,
+ "surfaceFile": "constant/triSurface/Rotor37_cfmesh_gap.stl",
+ "mesh": "PASS cells=1165162 maxSkew=3.4999376 skewFaces=0 maxNonOrtho=79.996901 severe70=3244 qualityPasses=1 time=1:21.29 memKB=2071808",
+ "meshSeconds": 118.4,
+ "cells": 1165162,
+ "maxSkewness": 3.4999376,
+ "maxNonOrtho": 79.996901,
+ "setupProblems": [],
+ "records": {
+  "p100": {
+   "time": "3478",
+   "steady": true,
+   "setup": {
+    "physics.rotationRpm": 17188.7,
+    "boundaries.inlet.p": 100000.0
+   },
+   "results": {
+    "massFlow": 20.968952756229122,
+    "massFlow4": 20.98263052519132,
+    "imbalance": 0.0006522866983966737,
+    "p01": 101240.60762852953,
+    "p04": 186643.89720720434,
+    "T01": 288.2927069847995,
+    "T04": 354.29323381886815,
+    "PR": 1.8435675326252015,
+    "TR": 1.2289358184754517,
+    "eta": 0.8341850521957166
+   }
+  },
+  "p110": {
+   "time": "4641",
+   "steady": true,
+   "setup": {
+    "physics.rotationRpm": 17188.7,
+    "boundaries.inlet.p": 110000.0
+   },
+   "results": {
+    "massFlow": 20.95941205577155,
+    "massFlow4": 20.94670165258596,
+    "imbalance": -0.0006064293765382597,
+    "p01": 101243.06721230458,
+    "p04": 194643.68391972076,
+    "T01": 288.29524775687867,
+    "T04": 358.3752621010564,
+    "PR": 1.9225383947678814,
+    "TR": 1.2430841815445972,
+    "eta": 0.8447003094855146
+   }
+  }
+ },
+ "solveSeconds": 6495.7,
+ "solverExit": 0,
+ "converged": true,
+ "stoppedSteady": "the monitored values changed by less than 0.05 % over the last 300 iterations (most: flow through inlet, 0.0491 %; iteration 4639)",
+ "steps": 4641,
+ "finalResiduals": {
+  "omega": 1.7936681e-07,
+  "k": 0.00018268696,
+  "rho": 0.025808483429461966,
+  "rhoU": 0.6521763428851344,
+  "rhoE": 0.6633793084878199
+ },
+ "time": "4641",
+ "results": {
+  "last_massFlow": 20.95941205577155,
+  "last_massFlow4": 20.94670165258596,
+  "last_imbalance": -0.0006064293765382597,
+  "last_p01": 101243.06721230458,
+  "last_p04": 194643.68391972076,
+  "last_T01": 288.29524775687867,
+  "last_T04": 358.3752621010564,
+  "last_PR": 1.9225383947678814,
+  "last_TR": 1.2430841815445972,
+  "last_eta": 0.8447003094855146,
+  "pointsSettled": 2.0,
+  "pointsRun": 2.0,
+  "massFlow@p100": 20.968952756229122,
+  "PR@p100": 1.8435675326252015,
+  "TR@p100": 1.2289358184754517,
+  "eta@p100": 0.8341850521957166,
+  "imbalance@p100": 0.0006522866983966737,
+  "massFlow@p110": 20.95941205577155,
+  "PR@p110": 1.9225383947678814,
+  "TR@p110": 1.2430841815445972,
+  "eta@p110": 0.8447003094855146,
+  "imbalance@p110": -0.0006064293765382597,
+  "chokeMassFlow": 20.968952756229122,
+  "chokeConfirmed": 1.0,
+  "lowestFlowShare": 0.999545008252511,
+  "PR98": null,
+  "TR98": null,
+  "eta98": null
+ },
+ "comparison": [
+  {
+   "quantity": "chokeMassFlow",
+   "value": 20.968952756229122,
+   "expected": 20.93,
+   "unit": "kg/s",
+   "error": 0.0018610968098003865,
+   "tolerance": 0.015,
+   "ok": true
+  },
+  {
+   "quantity": "PR98",
+   "value": null,
+   "expected": 2.0844,
+   "unit": "-",
+   "error": null,
+   "tolerance": 0.05,
+   "ok": false
+  },
+  {
+   "quantity": "eta98",
+   "value": null,
+   "expected": 0.8788,
+   "unit": "-",
+   "error": null,
+   "tolerance": 0.0341,
+   "ok": false
+  }
+ ],
+ "status": "INFO",
+ "verdictReason": "a diagnosis: the choking flow on the finer mesh, against layers_coarse_choke",
+ "seconds": 6633.2
+}
