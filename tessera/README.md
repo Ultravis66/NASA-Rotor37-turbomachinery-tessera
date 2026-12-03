@@ -11,41 +11,31 @@ rotational non-conformal couple. Solver: OpenFOAM 14 with Tessera's density-base
 The surface is `Rotor37_cfmesh_gap.stl` (in [case/constant/triSurface](case/constant/triSurface)), the
 two-blade version with the gap; the single-passage `Rotor37_cfmesh.stl` in the folder above has no gap.
 
-## Did it pass?
+## Design-speed validation
 
-| Compared quantity (stations 1 and 4) | Measured | Computed, fine mesh | Difference | Tolerance | Verdict |
-|---|---|---|---|---|---|
-| Choking mass flow | 20.93 kg/s | **20.97 kg/s** | **+0.2 %** | ±1.5 % | **PASS** |
-| Total pressure ratio at 98 % of the choking flow | 2.084 | speed line running | – | ±5 % | not yet run |
-| Adiabatic efficiency at 98 % of the choking flow | 0.879 | speed line running | – | ±3 points | not yet run |
+The 1,296,963-cell mesh with layers on the blade tips met all three pre-set criteria against the NASA isolated-rotor measurements. The speed line uses mass-weighted totals at stations 1 and 4. Pressure ratio and efficiency are interpolated between settled points at 98% of the computed choking flow.
 
-**The choking mass flow passes:** 20.97 kg/s against the measured 20.93 kg/s. The flow is the same at 100 and
-at 110 kPa back pressure (20.969 and 20.959 kg/s, 0.05 % apart), so the rotor is choked, as it should be at these
-back pressures, and both points settled (the flow into and out of the passage agree to 0.07 %).
-The other two compared quantities need the speed line (below), which is still being computed.
+| Quantity | Measured | Tessera | Difference | Acceptance |
+| --- | ---: | ---: | ---: | ---: |
+| Choking flow | 20.93 kg/s | 20.9218 kg/s | −0.04% | ±1.5% |
+| Total pressure ratio at 98% choke | 2.0844 | 2.0633 | −1.01% | ±5% |
+| Adiabatic efficiency at 98% choke | 87.88% | 84.91% | −2.97 percentage points | ±3 points |
 
-The run in `case/result.json` carries the status `INFO`: this two-point run was defined as a diagnosis of the
-choking flow (after the coarse mesh missed, see below), so Tessera's validation runner gives it no overall
-verdict; its row for the choking flow is inside the tolerance (`"ok": true`).
+![Measured and computed Rotor 37 design-speed pressure ratio and efficiency against mass flow](images/speedline_design.png)
 
-Tolerances were fixed before any run: 1.5 % on the choking flow (the measurement's ±0.3 kg/s is 1.4 %); 5 % on
-the pressure ratio and 3 points on the efficiency, half the spread of the 16 codes of the 1994 ASME blind test
-(Chima: "pressure ratios varied by nearly 10 percent and predicted efficiencies varied by about 6 points").
+Five of ten back-pressure settings met the settling and mass-balance criteria, at 110, 116, 120, 124 and 128 kPa. The 124 and 128 kPa points bracket the 98% comparison. The higher-back-pressure attempts did not settle and eventually diverged. Stall margin and the full speed line remain open. The plot includes only accepted CFD points. The CSV identifies every attempt, and unavailable numerical values appear as null in the JSON.
 
-## Speed line: running
+[Recreate the figure](speedline/plot.py) · [Operating points (CSV)](speedline/operating-points.csv) · [Full speed-line record](speedline/result.json) · [Validation archive and case inputs](https://github.com/Ultravis66/tessera-validation/tree/main/benchmarks/rotor37)
 
-**This section will be filled when the run has finished.** The whole speed line on the fine mesh (back pressure
-raised point by point from 100 kPa until the rotor stalls) is being computed now. It gives the two remaining
-compared quantities, each taken at 98 % of its own choking flow (the AGARD test case's operating point; on the
-measured line that is 20.51 kg/s, the peak efficiency point):
+### Open the mesh and solved flow
 
-| Quantity at 98 % of the choking flow | Measured (Suder, NASA TM-107310) | Tolerance | Computed |
-|---|---|---|---|
-| Total pressure ratio | 2.084 | ±5 % | running |
-| Total temperature ratio | 1.266 | (shown, not compared) | running |
-| Adiabatic efficiency | 0.879 | ±3 points | running |
+For the **1,296,963-cell tip-layer mesh**, [download the mesh and settled 110 kPa solution](https://github.com/Ultravis66/tessera-validation/releases/download/rotor37-tip-layers-v1/rotor37-tip-layers-4693.zip). Unzip it, open `rotor37.foam` in ParaView, click Apply and select time **4693**. The five native mesh files are identical to those used for the later speed-line run.
 
-## The two computed points
+For the **earlier 1,165,162-cell fine choke case**, use iteration **4641**. This is the settled 110 kPa flow shown in the blade and passage pictures below. Download both archives from the [mesh and results release](https://github.com/Ultravis66/NASA-Rotor37-turbomachinery-tessera/releases/tag/tessera-rotor37-v1) and follow the extraction instructions below. The later 1,296,963-cell speed-line case retained scalar measurements at every operating point. Its last saved field at iteration 26000 diverged.
+
+The coarse mesh delivered 18.77 kg/s at 110 kPa. The first fine mesh delivered 20.97 kg/s in deep choke, and the tip-layer mesh reproduced 20.92 kg/s in a separate choke-only run before the speed-line comparison. The earlier two-point fine case and figures remain available here.
+
+## Earlier fine mesh at two choked operating points
 
 ![Choked points against the measured speed line](images/speedline_choke.png)
 

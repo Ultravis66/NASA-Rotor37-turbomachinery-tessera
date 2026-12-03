@@ -31,7 +31,7 @@ The rotor operates in the supersonic relative frame at every spanwise location �
 - [x] **Phase 1 — 1D Python Analytics**
 - [x] **Phase 2 — Geometry and Domain Building**
 - [x] **Phase 3 — cfMesh Meshing** — done with [Tessera](https://github.com/Ultravis66/tessera), the cfMesh-based mesher: see [tessera/](tessera/README.md)
-- [ ] **Phase 4 — OpenFOAM CFD** — in progress, see [tessera/](tessera/README.md): the choking mass flow passes (20.97 kg/s against the measured 20.93 kg/s, +0.2 %); the speed line (pressure ratio and efficiency at 98 % of choke) is running
+- [x] **Phase 4 — OpenFOAM CFD** — design-speed choking flow, pressure ratio and efficiency at 98% of choke met the three comparison criteria. [Speed line, mesh and solved flow](tessera/README.md).
 
 **Mesh, flow pictures, results and downloads of the CFD case: [tessera/README.md](tessera/README.md).**
 
@@ -176,17 +176,11 @@ without the gap.
 
 ## Phase 4 — OpenFOAM CFD
 
-**Status:** In progress with OpenFOAM 14 and Tessera's density-based solver add-on (see [tessera/](tessera/README.md)).
-Choking mass flow 20.97 kg/s against the measured 20.93 kg/s: PASS. The speed line is running. The plan below
-was the first one.
+OpenFOAM 14 with Tessera’s density-based solver and a rotating frame reproduced the NASA choking flow to 0.04%, total pressure ratio at 98% choke to 1.01%, and efficiency to 2.97 percentage points. Five back-pressure points qualified on the 1.297-million-cell mesh. The higher-back-pressure attempts leave stall margin unresolved.
 
-**Solver:** `rhoSimpleFoam` (steady compressible RANS)
+![NASA Rotor 37 design-speed comparison](tessera/images/speedline_design.png)
 
-**Target operating points:**
-- Near peak efficiency (design point)
-- Near stall
-
-**Validation:** Computed pressure ratio and efficiency plotted against NASA TP-1337 experimental data.
+[Validation results](tessera/README.md#design-speed-validation) · [Open the mesh and flow in ParaView](tessera/README.md#open-the-mesh-and-solved-flow)
 
 ---
 
