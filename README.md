@@ -190,7 +190,7 @@ The geometry built in this phase (`rotor37_cfmesh.stl`) has zero tip clearance: 
 
 Done with [Tessera](https://github.com/Ultravis66/tessera), a cfMesh-based Cartesian mesher, on the two-blade sector with the 0.356 mm tip gap (`Rotor37_cfmesh_gap.stl`): 1,296,963 cells, 4 mm in the passage, 1 mm on the blades, 0.25 mm along the blade edges, offset wall layers on blades, hub, casing and blade tips, the gap filled with cells. Settings and mesh pictures: [tessera/README.md](tessera/README.md#the-mesh).
 
-`system/meshDict` in this folder is the first plan (plain cfMesh on OpenFOAM 12, single passage without the gap). It is kept for the record and was not used for the results.
+The mesh settings as run are in [tessera/case/system/meshDict](tessera/case/system/meshDict).
 
 ---
 
@@ -221,17 +221,22 @@ pip install numpy matplotlib numpy-stl scipy
 ```
 NASA-Rotor37-turbomachinery-tessera/
 ├── Rotor37.py                  # Phase 1: 1D meanline analysis
-├── Rotor37_perfmap.py          # Phase 1: Compressor characteristic map
-├── Rotor37_geometry.py         # Phase 2: Geometry and domain builder
-├── tessera/                    # Phases 3 and 4 with Tessera: case, pictures, results, downloads
-├── system/
-│   └── meshDict                # first cfMesh plan (not used for the results)
-├── rotor37_radial.png
-├── rotor37_freevortex.png
-└── rotor37_perfmap.png
+├── Rotor37_perfmap.py          # Phase 1: compressor characteristic map (measured data)
+├── Rotor37_geometry.py         # Phase 2: geometry and domain builder
+├── Boolean_Rotor37.py          # Phase 2: Blender script, cuts the blades out of the sector
+├── Rotor37_cfmesh.stl          # Phase 2: single passage without tip gap (baseline)
+├── rotor37_radial.png, rotor37_freevortex.png, rotor37_perfmap.png
+└── tessera/                    # Phases 3 and 4
+    ├── README.md               # mesh, flow, validation, tip-gap checks, downloads
+    ├── case/                   # the case as run (dictionaries, start fields)
+    ├── images/                 # all pictures
+    ├── speedline/              # operating points, plot script, record
+    ├── tip_leakage/            # leakage, vortex path and exit-profile numbers
+    ├── coarse_mesh/            # the first, too coarse mesh
+    └── reference_data/         # NASA data and the geometry with the tip gap
 ```
 
-Source `.curve` files and generated `.stl` files are not committed (add to `.gitignore`).
+The source `.curve` files and the intermediate `.stl` files are not committed.
 
 ---
 
