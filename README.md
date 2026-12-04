@@ -2,6 +2,38 @@
 
 A ground-up learning project: from 1D analytical Python to a full CFD simulation in OpenFOAM, using NASA Rotor 37 as the target case throughout.
 
+![Static pressure on all 36 blades and the hub](tessera/images/wheel3d_pressure.png)
+
+*The solved flow at 124 kPa back pressure, near peak efficiency: static pressure on the blades and hub. The computed 20 degree sector (two blades) is repeated to show the whole rotor.*
+
+## Results at a glance
+
+Mesh by [Tessera](https://github.com/Ultravis66/tessera) (1,296,963 cells, wall layers, the 0.356 mm tip gap meshed), flow by OpenFOAM 14 with Tessera's density-based solver. Compared with the NASA measurements at design speed:
+
+| Quantity | Measured | Computed | Difference |
+| --- | ---: | ---: | ---: |
+| Choking flow | 20.93 kg/s | 20.92 kg/s | −0.04 % |
+| Total pressure ratio at 98 % of choke | 2.084 | 2.063 | −1.0 % |
+| Adiabatic efficiency at 98 % of choke | 87.9 % | 84.9 % | −3.0 points |
+| Angle of the tip vortex from the blade | about 18° | 18.1° | within about 1° |
+| Pressure ratio behind the rotor, 60 to 90 % span | | | within 0.4 % |
+| Pressure ratio behind the rotor, 97 % span | 1.959 | 1.904 | −2.8 % |
+
+What is not shown: five of ten back-pressure points settled, so stall margin and the full speed line are open; the loss close to the casing is too high; one mesh was used for the comparison.
+
+| | |
+| --- | --- |
+| ![Leakage paths over the blade tip in 3D](tessera/images/tip_paths3d.png) | ![Total-pressure loss behind the blades in 3D](tessera/images/loss3d.png) |
+| *Gas crossing the blade tip through the 0.356 mm gap rolls up into the tip vortex (casing removed).* | *Total-pressure loss just behind the blades: the wakes, and the dark band of leakage flow under the casing.* |
+| ![Leakage paths against the measured vortex angle](tessera/images/flow_tip_paths.png) | ![Flow through the tip gap](tessera/images/flow_tip_gap.png) |
+| *The same paths seen from the casing, with the vortex angle NASA measured by laser.* | *The jet through the gap in a plane across the blade.* |
+
+![Spanwise profiles behind the rotor against NASA data](tessera/images/exit_profiles.png)
+
+*Profiles behind the rotor against NASA's measurements at peak efficiency.*
+
+**Everything about the mesh and the CFD is in [tessera/README.md](tessera/README.md):** the speed-line plot, the mesh pictures, the flow field, the [tip-gap checks](tessera/README.md#flow-through-the-tip-gap), downloads of the solved case and how to rebuild it. This page gives the overview and documents the 1D analysis and the geometry.
+
 ---
 
 ## What is NASA Rotor 37?
@@ -32,8 +64,6 @@ The rotor operates in the supersonic relative frame at every spanwise location �
 - [x] **Phase 2 — Geometry and Domain Building**
 - [x] **Phase 3 — cfMesh Meshing** — done with [Tessera](https://github.com/Ultravis66/tessera), the cfMesh-based mesher: see [tessera/](tessera/README.md)
 - [x] **Phase 4 — OpenFOAM CFD** — design-speed choking flow, pressure ratio and efficiency at 98% of choke met the three comparison criteria. [Speed line, mesh and solved flow](tessera/README.md).
-
-**Mesh, flow pictures, results and downloads of the CFD case: [tessera/README.md](tessera/README.md).**
 
 ---
 
@@ -94,7 +124,9 @@ The free-vortex design condition (r·V_θ = const) enforces radial equilibrium, 
 | `rotor37_freevortex.png` | Free-vortex velocity triangle construction hub to tip |
 | `rotor37_perfmap.png` | Compressor characteristic map — pressure ratio, efficiency, and work input vs mass flow rate |
 
-The compressor map is the single most important output. Every CFD operating point computed in Phase 4 gets plotted on top of this curve. If the CFD points land on the experimental data, the simulation is valid.
+The compressor map shows the measured speed lines. The CFD points of Phase 4 are plotted against the measured design-speed line in the [speed-line plot](tessera/README.md#design-speed-validation).
+
+The 1D analysis takes the measured pressure ratio and efficiency as inputs and derives the velocity triangles from them, so it is a check of the physics, not a prediction to compare with the CFD. It uses an inlet total temperature of 300 K; the CFD uses the standard-day 288.15 K of the NASA data reduction.
 
 ---
 
@@ -154,33 +186,17 @@ The geometry built in this phase (`rotor37_cfmesh.stl`) has zero tip clearance: 
 
 ---
 
-## Phase 3 — cfMesh Meshing
+## Phase 3 — Meshing
 
-**Status:** Done with Tessera on the two-blade sector with the 0.356 mm tip gap (`Rotor37_cfmesh_gap.stl`):
-1 165 162 cells, offset wall layers on blades, hub and casing, the tip gap filled with cells. Settings, pictures
-and downloads in [tessera/](tessera/README.md). The plan below was the first one, for the single passage
-without the gap.
+Done with [Tessera](https://github.com/Ultravis66/tessera), a cfMesh-based Cartesian mesher, on the two-blade sector with the 0.356 mm tip gap (`Rotor37_cfmesh_gap.stl`): 1,296,963 cells, 4 mm in the passage, 1 mm on the blades, 0.25 mm along the blade edges, offset wall layers on blades, hub, casing and blade tips, the gap filled with cells. Settings and mesh pictures: [tessera/README.md](tessera/README.md#the-mesh).
 
-**Environment:** OpenFOAM 12 + cfMesh compiled from source on WSL2 (Ubuntu 22.04)
-
-**Meshing strategy:** `cartesianMesh` with:
-- Background cell size: 5 mm
-- Blade surface refinement: 0.5 mm with 2 mm refinement thickness
-- Endwall refinement: 1 mm
-- Boundary layers: 8 layers on blade (y⁺ target ~1), 5 layers on endwalls
-- Cyclic patches on periodic faces
-
-**meshDict:** `system/meshDict` — see repository
+`system/meshDict` in this folder is the first plan (plain cfMesh on OpenFOAM 12, single passage without the gap). It is kept for the record and was not used for the results.
 
 ---
 
-## Phase 4 — OpenFOAM CFD
+## Phase 4 — CFD
 
-OpenFOAM 14 with Tessera’s density-based solver and a rotating frame reproduced the NASA choking flow to 0.04%, total pressure ratio at 98% choke to 1.01%, and efficiency to 2.97 percentage points. Five back-pressure points qualified on the 1.297-million-cell mesh. The higher-back-pressure attempts leave stall margin unresolved.
-
-![NASA Rotor 37 design-speed comparison](tessera/images/speedline_design.png)
-
-[Validation results](tessera/README.md#design-speed-validation) · [Open the mesh and flow in ParaView](tessera/README.md#open-the-mesh-and-solved-flow)
+OpenFOAM 14 with Tessera's density-based solver `densityFluid`, steady in the rotating frame, k-omega SST with wall functions. The results are in the table at the top; the record of every operating point, the flow pictures and the downloads are in [tessera/README.md](tessera/README.md).
 
 ---
 
@@ -203,13 +219,13 @@ pip install numpy matplotlib numpy-stl scipy
 ## Repository Structure
 
 ```
-NASA-Rotor37-turbomachinery-learning/
+NASA-Rotor37-turbomachinery-tessera/
 ├── Rotor37.py                  # Phase 1: 1D meanline analysis
 ├── Rotor37_perfmap.py          # Phase 1: Compressor characteristic map
 ├── Rotor37_geometry.py         # Phase 2: Geometry and domain builder
 ├── tessera/                    # Phases 3 and 4 with Tessera: case, pictures, results, downloads
 ├── system/
-│   └── meshDict                # cfMesh configuration
+│   └── meshDict                # first cfMesh plan (not used for the results)
 ├── rotor37_radial.png
 ├── rotor37_freevortex.png
 └── rotor37_perfmap.png
@@ -221,4 +237,4 @@ Source `.curve` files and generated `.stl` files are not committed (add to `.git
 
 ## Why Rotor 37?
 
-It's the most studied compressor rotor in aerospace history. Fifty years of experimental data, hundreds of published CFD studies, and a well-understood flow field with real engineering complexity — transonic relative flow, shock-boundary layer interaction, tip leakage (future work), and spanwise mixing. If your CFD matches the data, you've demonstrated the full turbomachinery simulation workflow end to end.
+It's the most studied compressor rotor in aerospace history. Fifty years of experimental data, hundreds of published CFD studies, and a well-understood flow field with real engineering complexity — transonic relative flow, shock-boundary layer interaction, tip leakage, and spanwise mixing. If your CFD matches the data, you've demonstrated the full turbomachinery simulation workflow end to end.
