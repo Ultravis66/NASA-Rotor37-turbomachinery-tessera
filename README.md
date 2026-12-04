@@ -150,7 +150,7 @@ The hub and shroud curves from the source geometry sit at slightly different cir
 
 ### Note on tip clearance
 
-Zero tip clearance is used for this baseline case. The physical tip clearance for Rotor 37 at operating speed is 0.356 mm. Most published CFD validation studies use zero clearance for the initial case and add the gap in a second pass. This approach is adopted here.
+The geometry built in this phase (`rotor37_cfmesh.stl`) has zero tip clearance: the baseline. The physical tip clearance of Rotor 37 at operating speed is 0.356 mm. The meshes and CFD results in [tessera/](tessera/README.md) use the second geometry, `Rotor37_cfmesh_gap.stl`, with that gap, and include a [check of the flow through it](tessera/README.md#flow-through-the-tip-gap).
 
 ---
 

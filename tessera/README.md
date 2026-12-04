@@ -183,6 +183,67 @@ rise across the span.*
 
 *Static pressure on the blade, pressure side (tip-layer mesh, iteration 4 693).*
 
+## Flow through the tip gap
+
+The blade tips run 0.356 mm under the casing. The pressure side of a blade is at a higher pressure than its suction side, so gas is driven over the tip. This section shows that flow and checks it in three ways. It uses a separate run at 124 kPa back pressure, the settled speed-line point nearest to NASA's peak-efficiency point: started from the 110 kPa solution, settled after 3 807 more iterations at 20.51 kg/s, pressure ratio 2.063 and efficiency 0.849, the same as the speed-line record for that point.
+
+![Flow through the tip gap](images/flow_tip_gap.png)
+
+*A plane across the blade at z = 20 mm, the same plane as the mesh picture above. The gas crosses the tip at 276 m/s on average (361 m/s at most) and leaves along the casing as a jet on the suction side.*
+
+![Flow over the blade tips](images/flow_tip_surface.png)
+
+*Relative Mach number and velocity on the surface in the middle of the gap. Over the tips the arrows turn across the blade.*
+
+![Paths of the leakage flow](images/flow_tip_paths.png)
+
+*Paths of the gas that crosses the tip, followed in the rotating frame from 90 starting points in the gap. The gas from the front of the blade rolls up into the tip vortex and crosses the passage towards the next blade.*
+
+### Check 1: how much leaks
+
+| | |
+| --- | ---: |
+| Gap height in the mesh (design 0.356 mm) | 0.355 to 0.390 mm, median 0.374 mm |
+| Cells in the gap, per sector | 147 721 |
+| Leakage per blade | 0.00509 kg/s |
+| Leakage as a share of the rotor flow | 0.89 % |
+| Mean pressure difference across the tip | 50.6 kPa |
+| Leakage over a loss-free estimate from that pressure difference | 0.74 (incompressible), 0.86 (compressible) |
+
+The leakage is the mass flow across the tip's middle line, summed over the gap cells. The loss-free estimate lets the full gap area pass gas at the speed the pressure difference across the tip would give without friction. A real gap passes less, because the jet contracts and the walls slow it; a ratio somewhat below one is what is expected. There is no measurement of the leakage flow itself for this rotor, so this is a check of plausibility, not a comparison. At 110 kPa (choked) the same sums give 0.83 % and ratios of 0.75 and 0.87.
+
+### Check 2: the path of the tip vortex
+
+NASA measured the flow near the tip with a laser. At peak efficiency the core of the tip vortex leaves the leading edge at about 18 degrees from the blade; Chima's computation gave 17 degrees and Chen's model 16.7 degrees (Chima, NASA TM-107216). In this solution the gas that crosses the first 12 % of the chord leaves at 18.1 degrees, measured on its mean path between 10 and 50 % of the chord. Taking the first 8 % or the first 20 % of the chord instead gives 18.6 and 19.3 degrees. So the path agrees with the measurement within about one degree. The paths use the velocity of the nearest cell, without interpolation.
+
+### Check 3: the profiles behind the rotor
+
+![Spanwise profiles at station 4](images/exit_profiles.png)
+
+*Total pressure ratio, total temperature ratio, efficiency and flow angle at station 4 against span, with NASA's measurements at peak efficiency (18 spans, in `reference_data/rotor37_exp_data.xlsx`). The computed values are mass-flow weighted over the pitch.*
+
+| Span | Pressure ratio, measured | Tessera | Temperature ratio, measured | Tessera |
+| ---: | ---: | ---: | ---: | ---: |
+| 85 % | 2.032 | 2.036 | 1.274 | 1.275 |
+| 90 % | 2.010 | 2.017 | 1.278 | 1.284 |
+| 94 % | 1.991 | 1.969 | 1.284 | 1.303 |
+| 97 % | 1.959 | 1.904 | 1.284 | 1.321 |
+
+From 60 to 90 % span the pressure ratio is within 0.4 % of the measurement. In the outer 6 % of the span, where the leakage flow ends up, the computation loses too much: at 97 % span the pressure ratio is 2.8 % low and the temperature ratio 2.9 % high, so the efficiency there is 0.63 against a measured 0.75. Between 25 and 50 % span the pressure ratio is 2 to 3 % low (the measured bulge near 37 % span is missing) and the flow angle is about 1.5 degrees low. Over all 18 spans the pressure ratio is 0.9 % low on average.
+
+![Total-pressure loss on three planes](images/flow_loss.png)
+
+*Where the loss is made: total-pressure loss (one minus the total pressure over the total pressure a loss-free flow would have at the same total temperature) inside the passage, just behind the blades and at station 4. The dark band under the casing is the leakage flow and the casing layer; the stripes are the blade wakes.*
+
+### What this does and does not show
+
+* The gap is in the mesh at the right height, gas goes through it in the right direction, and the amount is plausible.
+* The tip vortex leaves the blade at the measured angle within about one degree.
+* The loss near the casing is too high. The cells beside the gap and in the outer passage are 1 mm and larger, so the leakage jet and the vortex are smeared; the cell pattern shows in the loss picture. Wall functions and the k-omega SST model are a second possible cause. Neither was separated here.
+* One mesh, one operating point for the profiles. No mesh refinement study of the tip region was made, and the vortex angle was read from one solution.
+
+The numbers are in [tip_leakage/](tip_leakage).
+
 ## Download and view
 
 The finished case (mesh, start fields, final iteration, dictionaries, shortened logs, `result.json`) comes in two
@@ -266,6 +327,8 @@ cd <Tessera> && python3 tools/validation/runner.py rotor37 layers_choke --root <
 * Chima, R. V., *SWIFT Code Assessment for Two Similar Transonic Compressors*, NASA/TM-2009-215520: the
   measuring stations (p. 2) and the blind-test scatter (p. 3).
 * Reid, L. and Moore, R. D., NASA TP-1337, 1978: the design values.
+* Chima, R. V., *Calculation of Tip Clearance Effects in a Transonic Compressor Rotor*, NASA TM-107216, 1996: the
+  measured and computed tip-vortex angles.
 
 The measured data are in [reference_data/](reference_data) with their source statement
 ([SOURCES.txt](reference_data/SOURCES.txt)); they stay under the terms of their source.
