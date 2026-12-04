@@ -31,7 +31,7 @@ Five of ten back-pressure settings met the settling and mass-balance criteria, a
 
 For the **1,296,963-cell tip-layer mesh**, [download the mesh and settled 110 kPa solution](https://github.com/Ultravis66/tessera-validation/releases/download/rotor37-tip-layers-v1/rotor37-tip-layers-4693.zip). Unzip it, open `rotor37.foam` in ParaView, click Apply and select time **4693**. The five native mesh files are identical to those used for the later speed-line run.
 
-For the **earlier 1,165,162-cell fine choke case**, use iteration **4641**. This is the settled 110 kPa flow shown in the blade and passage pictures below. Download both archives from the [mesh and results release](https://github.com/Ultravis66/NASA-Rotor37-turbomachinery-tessera/releases/tag/tessera-rotor37-v1) and follow the extraction instructions below. The later 1,296,963-cell speed-line case retained scalar measurements at every operating point. Its last saved field at iteration 26000 diverged.
+For the **earlier 1,165,162-cell fine choke case**, use iteration **4641**. This is the settled 110 kPa flow shown in the blade-to-blade and meridional pictures below. The blade-surface pictures, the tip-gap section and the pressure on the blade are drawn from the 1,296,963-cell tip-layer mesh and its settled flow at iteration 4693. Download both archives from the [mesh and results release](https://github.com/Ultravis66/NASA-Rotor37-turbomachinery-tessera/releases/tag/tessera-rotor37-v1) and follow the extraction instructions below. The later 1,296,963-cell speed-line case retained scalar measurements at every operating point. Its last saved field at iteration 26000 diverged.
 
 The coarse mesh delivered 18.77 kg/s at 110 kPa. The first fine mesh delivered 20.97 kg/s in deep choke, and the tip-layer mesh reproduced 20.92 kg/s in a separate choke-only run before the speed-line comparison. The earlier two-point fine case and figures remain available here.
 
@@ -103,6 +103,8 @@ Two things a visitor will see and should know:
   the couple's data does not change the count). The solver ran on the published mesh. The cause is not yet
   found.
 
+The four blade-surface pictures and the tip-gap section below show the later 1,296,963-cell tip-layer mesh, where the wall follows the blade's edges and the tip carries layers. On the 1,165,162-cell mesh described above, faces stood off the surface along the edges.
+
 ![Blade surface mesh, suction side](images/blade3d_suction.png)
 
 *One whole blade (assembled from the patches of the sector and its periodic neighbour), suction side, with the
@@ -115,8 +117,8 @@ edge is the periodic plane, where the two pieces of the blade meet.*
 
 ![Leading edge](images/blade3d_le.png)
 
-*Leading edge between 45 and 70 % span seen from the suction side: the 0.25 mm edge refinement. The tabs on the
-edge are faces standing off the surface (see above).*
+*Leading edge between 45 and 70 % span seen from the suction side: the 0.25 mm edge refinement. A few
+faces still stand off the surface, at the blade root and one on this edge.*
 
 ![Blade tip](images/blade3d_tip.png)
 
@@ -144,7 +146,7 @@ blade.*
 
 ![Tip gap](images/mesh_tip_gap.png)
 
-*The tip gap in a plane across the blade at z = 20 mm: casing layers above, the gap cells between tip and casing.
+*The tip gap in a plane across the blade at z = 20 mm: layers on the casing and on the tip, the gap cells between them.
 The casing appears sloped because the plane is inclined to the axis and the casing radius falls along it.*
 
 ![Blade-hub corner](images/mesh_hub_corner.png)
@@ -174,12 +176,12 @@ with the measuring stations 1 and 4.*
 
 ![Pressure on the suction side](images/flow_blade_pressure_suction.png)
 
-*Static pressure on the blade, suction side: low pressure over the front, the passage shock's foot as the sharp
+*Static pressure on the blade, suction side (tip-layer mesh, iteration 4 693): low pressure over the front, the passage shock's foot as the sharp
 rise across the span.*
 
 ![Pressure on the pressure side](images/flow_blade_pressure_pressure.png)
 
-*Static pressure on the blade, pressure side.*
+*Static pressure on the blade, pressure side (tip-layer mesh, iteration 4 693).*
 
 ## Download and view
 
